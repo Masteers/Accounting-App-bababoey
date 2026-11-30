@@ -1,0 +1,54 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CE.Desktop.App"
+             RequestedThemeVariant="Light">
+  <Application.Styles>
+    <SimpleTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Simple.xaml" />
+    <Style Selector="Window">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="Padding" Value="3,2" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="MinWidth" Value="76" />
+    </Style>
+    <Style Selector="Button.tool">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#DDE6F5" />
+    </Style>
+    <Style Selector="DataGrid">
+      <Setter Property="GridLinesVisibility" Value="All" />
+      <Setter Property="HorizontalGridLinesBrush" Value="#D8D8D8" />
+      <Setter Property="VerticalGridLinesBrush" Value="#D8D8D8" />
+      <Setter Property="RowHeight" Value="20" />
+      <Setter Property="RowBackground" Value="White" />
+      <Setter Property="Background" Value="White" />
+    </Style>
+    <Style Selector="DataGridCell.num">
+      <Setter Property="HorizontalContentAlignment" Value="Right" />
+    </Style>
+    <Style Selector="DataGridRow.total">
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Background" Value="#F1EFE2" />
+    </Style>
+    <Style Selector="DataGridRow.group">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="DataGridRow.deleted">
+      <Setter Property="Foreground" Value="#999999" />
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="#B00020" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </Application.Styles>
+</Application>

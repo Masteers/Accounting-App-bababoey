@@ -1,0 +1,537 @@
+cod,denumire_ro,denumire_ru,tip,valutar,cantitativ,grup,nivel,subconto1,subconto2,subconto3,o_singura_parte
+000,ВСПОМОГАТЕЛЬНЫЙ,ВСПОМОГАТЕЛЬНЫЙ,AP,0,0,0,1,,,,0
+НАЧ,Calculare salariu,Начисления ЗП,AP,0,0,1,1,Сотрудники,,,1
+РЕЗ,Rezervare,,A,0,0,1,1,Номенклатура,,,1
+НАЧ.1,Calculat,Начислено ЗП,AP,0,0,0,2,Сотрудники,,,1
+РЕЗ.1,Rezerva marfurilor,Резерв товара,A,0,1,0,2,Номенклатура,Контрагенты,,1
+НАЧ.2,Adaos,Доплата,AP,0,0,0,2,Сотрудники,,,1
+НАЧ.3,Foii de bolnav,Больничные,AP,0,0,0,2,Сотрудники,,,1
+НАЧ.4,Concediu,Отпускные,AP,0,0,0,2,Сотрудники,,,1
+111,Imobilizari necorporale in curs de executie,НЕЗАВЕРШЕННЫЕ НЕМАТЕРИАЛЬНЫЕ АКТИВЫ,A,0,0,1,1,,,,0
+112,Imobilizari necorporale,НЕМАТЕРИАЛЬНЫЕ АКТИВЫ,A,0,1,1,1,НематериальныеАктивы,,,0
+112.1,Drepturi de autor si titluri de protectie,Авторские права и охранные документы,A,0,1,0,2,НематериальныеАктивы,,,0
+112.2,Brevete si marci,Патенты и товарные знаки,A,0,1,0,2,НематериальныеАктивы,,,0
+112.3,Know-how-uri si francize,Ноу-хау и франшизы,A,0,1,0,2,НематериальныеАктивы,,,0
+112.4,Licente de activitate,Лицензии на деятельность,A,0,1,0,2,НематериальныеАктивы,,,0
+112.5,Programe informatice,Программное обеспечение,A,0,1,0,2,НематериальныеАктивы,,,0
+112.6,Desene si modele industriale,Промышленные рисунки и модели,A,0,1,0,2,НематериальныеАктивы,,,0
+112.7,Drepturi de utilizare a activelor imobilizate,Права пользования долгосрочными активами,A,0,1,0,2,НематериальныеАктивы,,,0
+112.8,Imobilizari necorporale primite in gestiune economica,"Нематериальные активы, полученные в хозяйственное ведение",A,0,1,0,2,НематериальныеАктивы,,,0
+112.9,Alte imobilizari necorporale,Прочие нематериальные активы,A,0,1,0,2,НематериальныеАктивы,,,0
+113,Amortizarea imobilizarilor necorporale,Амортизация нематериальных активов,P,0,0,1,1,НематериальныеАктивы,,,0
+113.1,Amortizarea drepturilor de autor si titlurilor de protectie,Амортизация авторских прав и охранных документов,P,0,0,0,2,НематериальныеАктивы,,,0
+113.2,Amortizarea brevetelor si marcilor,Амортизация патентов и товарных знаков,P,0,0,0,2,НематериальныеАктивы,,,0
+113.3,Amortizarea know-how-urilor si francizelor,Амортизация ноу-хау и франшиз,P,0,0,0,2,НематериальныеАктивы,,,0
+113.4,Amortizarea licentelor de activitate,Амортизация лицензий на деятельность,P,0,0,0,2,НематериальныеАктивы,,,0
+113.5,Amortizarea programelor informatice,Амортизация программного обеспечения,P,0,0,0,2,НематериальныеАктивы,,,0
+113.6,Amortizarea desenelor si modelelor industriale,Амортизация промышленных рисунков и моделей,P,0,0,0,2,НематериальныеАктивы,,,0
+113.7,Amortizarea drepturilor de utilizare a activelor imobilizate,Амортизация прав пользования долгосрочными активами,P,0,0,0,2,НематериальныеАктивы,,,0
+113.8,Amortizarea imobilizarilor necorporale primite in gestiune economica,"Амортизация нематериальных активов, полученных в хозяйственное ведение",P,0,0,0,2,НематериальныеАктивы,,,0
+113.9,Amortizarea altor imobilizari necorporale,Амортизация прочих нематериальных активов,P,0,0,0,2,НематериальныеАктивы,,,0
+114,Deprecierea imobilizarilor necorporale,Обесценение нематериальных активов,P,0,0,0,1,НематериальныеАктивы,,,0
+121,Imobilizari corporale in curs de executie,Незавершенные долгосрочные материальные активы,A,0,1,1,1,ОсновныеСредства,Подотчетники,,0
+121.1,Constructii in curs de executie,Незавершенное строительство,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+121.2,Utilaj destinat instalarii,Оборудование к установке,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+121.3,Imobilizari corporale pina la punerea in utilizare,Материальные активы до ввода в эксплуатацию,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+121.4,Investitii capitale ulterioare,Незавершенные последующие затраты,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+122,Terenuri,Земельные участки,A,0,1,1,1,ЗемельныеУчастки,,,0
+122.1,Terenuri in curs de pregatire pentru utilizare prestabilita,Земельные участки в процессе подготовки к использованию по назначению,A,0,1,0,2,ЗемельныеУчастки,,,0
+122.2,Terenuri fara constructii,Земельные участки без сооружений,A,0,1,0,2,ЗемельныеУчастки,,,0
+122.3,Terenuri cu constructii,Земельные участки с сооружениями,A,0,1,0,2,ЗемельныеУчастки,,,0
+122.4,Terenuri cu zacaminte,Земельные участки с месторождениями,A,0,1,0,2,ЗемельныеУчастки,,,0
+122.5,Terenuri cu plantatii perene,Земельные участки с многолетними насаждениями,A,0,1,0,2,ЗемельныеУчастки,,,0
+122.6,Terenuri primite in gestiune economica,"Земельные участки, полученные в хозяйственное ведение",A,0,1,0,2,ЗемельныеУчастки,,,0
+122.7,Alte terenuri,Прочие земельные участки,A,0,1,0,2,ЗемельныеУчастки,,,0
+123,Mijloace fixe,Основные средства,A,0,1,1,1,ОсновныеСредства,Подотчетники,,0
+123.1,Cladiri,Здания,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+123.2,Constructii speciale,Сооружения,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+123.3,"Masini, utilaje si instalatii de transmisie","Машины, оборудование и передат.устр-ва",A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+123.4,Mijloace de transport,Транспортные средства,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+123.5,Instrumente si inventar,Инструменты и инвентарь,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+123.6,Costuri ulterioare aferente obiectelor neinregistrate in bilant,"Последующие затраты по объектам, не принятым на баланс",A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+123.7,Mijloace fixe primite in leasing financiar,"Основные средства, полученные в финансовый лизинг",A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+123.8,Mijloace fixe primite in gestiune economica,"Основные средства, полученные в хозяйственное ведение",A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+123.9,Alte mijloace fixe,Прочие основные средства,A,0,1,0,2,ОсновныеСредства,Подотчетники,,0
+124,Amortizarea mijloacelor fixe,Амортизация основных средств,P,0,0,1,1,ОсновныеСредства,,,0
+124.1,Amortizarea cladirilor,Амортизация зданий,P,0,0,0,2,ОсновныеСредства,,,0
+124.2,Amortizarea constructiilor speciale,Износ сооружений,P,0,0,0,2,ОсновныеСредства,,,0
+124.3,"Amortizarea masinilor, utilajelor si instalatiilor de transmisie","Износ машин, оборудования и передат.устр-в",P,0,0,0,2,ОсновныеСредства,,,0
+124.4,Amortizarea mijloacelor de transport,Износ транспортных средств,P,0,0,0,2,ОсновныеСредства,,,0
+124.5,Amortizarea instrumentelor si inventarului,Амортизация инструментов и инвентаря,P,0,0,0,2,ОсновныеСредства,,,0
+124.6,Amortizarea costurilor ulterioare aferente obiectelor neinregistrate in bilant,"Амортизация последующих затрат по объектам, не принятым на баланс",P,0,0,0,2,ОсновныеСредства,,,0
+124.7,Amortizarea mijloacelor fixe primite in leasing financiar,"Амортизация основных средств, полученных в финансовый лизинг",P,0,0,0,2,ОсновныеСредства,,,0
+124.8,Amortizarea mijloacelor fixe primite in gestiune economica,"Амортизация основных средств, полученных в хозяйственное ведение",P,0,0,0,2,ОсновныеСредства,,,0
+124.9,Amortizarea altor mijloace fixe,Амортизация прочих основных средств,P,0,0,0,2,ОсновныеСредства,,,0
+125,Resurse minerale,Минеральные ресурсы,A,0,0,0,1,ОсновныеСредства,,,0
+126,Amortizarea si deprecierea resurselor minerale,Амортизация и обесценение минеральных ресурсов,P,0,0,0,1,ОсновныеСредства,,,0
+127,Deprecierea imobilizarilor corporale in curs de executie,Обесценение незавершенных долгосрочных материальных активов,P,0,0,0,1,ОсновныеСредства,,,0
+128,Deprecierea terenurilor,Обесценение земельных участков,P,0,0,0,1,ОсновныеСредства,,,0
+129,Deprecierea mijloacelor fixe,Обесценение основных средств,P,0,0,0,1,ОсновныеСредства,,,0
+131,Active biologice imobilizate in curs de executie,Незавершенные долгосрочные биологические активы,A,0,0,0,1,ОсновныеСредства,,,0
+132,Active biologice imobilizate,Долгосрочные биологические активы,A,0,0,0,1,ОсновныеСредства,,,0
+133,Amortizarea si deprecierea activelor biologice imobilizate,Амортизация и обесценение долгосрочных биологических активов,P,0,0,1,1,ОсновныеСредства,,,0
+133.1,Amortizarea activelor biologice imobilizate,Амортизация долгосрочных биологических активов,P,0,0,0,2,ОсновныеСредства,,,0
+133.2,Deprecierea activelor biologice imobilizate,Обесценение долгосрочных биологических активов,P,0,0,0,2,ОсновныеСредства,,,0
+141,Investitii financiare pe termen lung in parti neafiliate,Долгосрочные финансовые инвестиции в неаффилированные стороны,A,0,0,1,1,ВидыИнвестиций,,,0
+141.1,Valori mobiliare,Ценные бумаги,A,0,0,0,2,ВидыИнвестиций,,,0
+141.2,Cote de participatie,Доли участия,A,0,0,0,2,ВидыИнвестиций,,,0
+141.3,Depozite,Депозиты,A,0,0,0,2,ВидыИнвестиций,,,0
+141.4,Imprumuturi acordate,Предоставленные займы,A,0,0,0,2,ВидыИнвестиций,Контрагенты,,0
+141.5,Alte investitii financiare,Прочие финансовые инвестиции,A,0,0,0,2,ВидыИнвестиций,,,0
+142,Investitii financiare pe termen lung in parti afiliate,Долгосрочные финансовые инвестиции в аффилированные стороны,A,0,0,1,1,Контрагенты,Договора,,0
+142.1,Valori mobiliare,Ценные бумаги,A,0,0,0,2,Контрагенты,Договора,,0
+142.2,Cote de participatie,Доли участия,A,0,0,0,2,Контрагенты,Договора,,0
+142.3,Depozite,Депозиты,A,0,0,0,2,Контрагенты,Договора,,0
+142.4,Imprumuturi acordate,Предоставленные займы,A,0,0,0,2,Контрагенты,Договора,,0
+142.5,Alte investitii financiare,Прочие финансовые инвестиции,A,0,0,0,2,Контрагенты,Договора,,0
+151,Investitii imobiliare,Инвестиционная  недвижимость,A,0,0,0,1,ВидыИнвестиций,,,0
+152,Amortizarea si deprecierea investitiilor imobiliare,Амортизация и обесценение инвестиционной недвижимости,P,0,0,1,1,ВидыИнвестиций,,,0
+152.1,Amortizarea investitiilor imobiliare,Амортизация инвестиционной  недвижимости,P,0,0,0,2,ВидыИнвестиций,,,0
+152.2,Deprecierea investitiilor imobiliare,Обесценение инвестиционной  недвижимости,P,0,0,0,2,ВидыИнвестиций,,,0
+161,Creante pe termen lung,Долгосрочная дебиторская задолженность,A,0,0,1,1,Контрагенты,Договора,,0
+161.1,Creante comerciale pe termen lung,Долгосрочная коммерческая дебиторская задолженность,A,0,0,0,2,Контрагенты,Договора,,0
+161.2,Creante pe termen lung privind leasingul,Долгосрочная дебиторская задолженность по лизингу,A,0,0,0,2,Контрагенты,Договора,,0
+161.3,Alte creante pe termen lung,Прочая долгосрочная дебиторская задолженность,A,0,0,0,2,Контрагенты,Договора,,0
+162,Avansuri acordate pe termen lung,"Долгосрочные авансы, выданные",A,0,0,1,1,Контрагенты,Договора,,0
+162.1,Avansuri acordate in tara,"Авансы, выданные в стране",A,0,0,0,2,Контрагенты,Договора,,0
+162.2,Avansuri acordate in strainatate,"Авансы, выданные за рубежом",A,0,0,0,2,Контрагенты,Договора,,0
+171,Cheltuieli anticipate pe termen lung,Долгосрочные расходы будущих периодов,A,0,0,0,1,ОсновныеСредства,,,0
+172,Alte active imobilizate,Прочие долгосрочные активы,A,0,0,0,1,ОсновныеСредства,,,0
+211,MATERIALE,МАТЕРИАЛЫ,A,0,1,1,1,Материалы,Подотчетники,,0
+211.1,Materii prime si materiale de baza,СЫРЬЕ И ОСНОВНЫЕ МАТЕРИАЛЫ,A,0,1,0,2,Материалы,Подотчетники,,0
+211.2,Materiale auxiliare,Вспомогательные материалы,A,0,1,0,2,Материалы,Подотчетники,,0
+211.3,Piese de schimb,ЗАПАСНЫЕ ЧАСТИ,A,0,1,0,2,Материалы,Подотчетники,,0
+211.4,Combustibil,ТОПЛИВО,A,0,1,0,2,Материалы,Подотчетники,,0
+211.5,Ambalaje,ТАРА,A,0,1,0,2,Материалы,Подотчетники,,0
+211.6,Anvelope si acumulatoare procurate separat de mijloacele de transport,"Автопокрышки и аккумуляторы, приобретенные отдельно  от транспортного  средства",A,0,1,0,2,Материалы,Подотчетники,,0
+211.7,Materiale cu destinatia agricola,Материалы сельскохозяйственного назначения,A,0,1,0,2,Материалы,Подотчетники,,0
+211.8,Materiale transmise temporar tertilor,"Материалы, временно переданные третьим лицам",A,0,1,0,2,Материалы,Подотчетники,,0
+211.9,Alte materiale,ПРОЧИЕ МАТЕРИАЛЫ,A,0,1,0,2,Материалы,Подотчетники,,0
+212,Active biologice circulante,Оборотные биологические активы,A,0,1,0,1,Материалы,Подотчетники,,0
+213,Obiecte de mica valoare si scurta durata,МАЛОЦЕННЫЕ И БЫСТРОИЗНАШИВАЮЩИЕСЯ ПРЕДМЕТЫ,A,0,1,1,1,МБП,Подотчетники,,0
+213.1,Obiecte de mica valoare si scurta durata in stoc,МБП В ЗАПАСЕ,A,0,1,0,2,МБП,Подотчетники,,0
+213.2,Obiecte de mica valoare si scurta durata in exploatare,МБП В ЭКСПЛУАТАЦИИ,A,0,1,0,2,МБП,Подотчетники,,0
+213.3,Constructii si dispozitive provizorii,Временные сооружения и приспособления,A,0,1,0,2,МБП,Подотчетники,,0
+213.4,Obiecte de mica valoare si scurta durata transmise temporar tertilor,МБП временно переданные третьим лицам,A,0,1,0,2,МБП,Подотчетники,,0
+214,Uzura obiectelor de mica valoare si scurta durata,ИЗНОС МБП,P,0,0,1,1,МБП,,,0
+214.1,Uzura obiectelor de mica valoare si scurta durata,ИЗНОС МБП,P,0,0,0,2,МБП,,,0
+214.2,Uzura constructiilor si dispozitivelor provizorii,Износ временных сооружений и приспособлений,P,0,0,0,2,МБП,,,0
+215,Productia in curs de executie,НЕЗАВЕРШЕННОЕ ПРОИЗВОДСТВО,A,0,1,1,1,Номенклатура,Подотчетники,,0
+215.1,Produse in curs de executie,Незавершенная продукция,A,0,1,0,2,Номенклатура,Подотчетники,,0
+215.2,Servicii in curs de executie,Незавершенные услуги,A,0,1,0,2,Номенклатура,Подотчетники,,0
+215.3,Lucrari in curs de executie,Незавершенные работы,A,0,1,0,2,Номенклатура,Подотчетники,,0
+216,Produse,ПРОДУКЦИЯ,A,0,1,1,1,Номенклатура,Подотчетники,,0
+216.1,Produse finite,ГОТОВАЯ ПРОДУКЦИЯ,A,0,1,0,2,Номенклатура,Подотчетники,,0
+216.2,Semifabricate din productie proprie,ПОЛУФАБРИКАТЫ СОБСТВЕННОГО ПРОИЗВОДСТВА,A,0,1,0,2,Номенклатура,Подотчетники,,0
+216.3,Produse secundare,ПОБОЧНАЯ ПРОДУКЦИЯ,A,0,1,0,2,Номенклатура,Подотчетники,,0
+216.4,Produse transmise temporar tertilor,"Продукция, временно переданная третьим лицам",A,0,1,0,2,Номенклатура,Подотчетники,,0
+217,Marfuri,Товар,A,0,0,1,1,,,,0
+217.1,Bunuri procurate in vederea revinzarii,"Ценности, приобретенные для перепродажи",A,0,1,0,2,Номенклатура,Подотчетники,,0
+217.2,Produse transmise spre vinzare magazinelor proprii,"Продукция, переданная для продажи в собственные магазины",A,0,1,0,2,Номенклатура,Подотчетники,,0
+217.3,Bunuri imobiliare detinute pentru vinzare,"Недвижимость, предназначенная для продажи",A,0,1,0,2,Номенклатура,Подотчетники,,0
+217.4,Marfuri transmise temporar tertilor,"Товары, временно переданные третьим лицам",A,0,1,0,2,Номенклатура,Подотчетники,,0
+217.21,Marfuri cu amanuntul (evidenta sumara),Продукция переданная для продажи в собственные магазины при сум.методе учета,A,0,0,0,2,Номенклатура,Подотчетники,СтавкиНДС,0
+221,Creante comerciale,КРАТКОСРОЧНАЯ ДЕБИТОРСКАЯ ЗАДОЛЖЕННОСТЬ,A,0,0,1,1,Контрагенты,Договора,,0
+221.1,Creante comerciale din tara,Коммерческая дебиторская задолженность внутри страны,A,0,0,0,2,Контрагенты,Договора,,0
+221.2,Creante comerciale din strainatate,Коммерческая дебиторская задолженность из-за рубежа,A,1,0,0,2,Контрагенты,Договора,,0
+221.3,Alte creante comerciale,Прочая коммерческая дебиторская задолженность,A,0,0,0,2,Контрагенты,Договора,,0
+222,Corectii (provizioane) privind creantele compromise,Поправки (оценочный резерв) по безнадежной дебиторской задолженности,P,0,0,1,1,Контрагенты,Договора,,0
+222.1,Corectii la creante dubioase,ПОПРАВКА НА СОМНИТЕЛЬНЫЕ ДОЛГИ,P,0,0,0,2,Контрагенты,Договора,,0
+222.2,Corectii privind intoarcerea si micsorarea preturilor,ПОПРАВКА НА ВОЗВРАТ И СНИЖЕНИЕ ЦЕН,P,0,0,0,2,Контрагенты,Договора,,0
+223,Creante ale partilor afiliate,Дебиторская задолженность аффилированных сторон,A,0,0,1,1,Контрагенты,Договора,,0
+223.1,Creante ale partilor afiliate din tara,Дебиторская задолженность аффилированных сторон внутри страны,A,0,0,0,2,Контрагенты,Договора,,0
+223.2,Creante ale partilor afiliate din strainatate,Дебиторская задолженность аффилированных сторон из-за рубежа,A,0,0,0,2,Контрагенты,Договора,,0
+223.3,Alte creante ale partilor afiliate,Прочая дебиторская задолженность аффилированных сторон,A,0,0,0,2,Контрагенты,Договора,,0
+224,Avansuri acordate curente,Текущие авансы выданные,A,0,0,1,1,Контрагенты,Договора,,0
+224.1,Avansuri acordate in tara,"Авансы, выданные внутри страны",A,0,0,0,2,Контрагенты,Договора,,0
+224.2,Avansuri acordate in strainatate,"Авансы, выданные за рубежом",A,1,0,0,2,Контрагенты,Договора,,0
+225,Creante ale bugetului,Дебиторская задолженность бюджета,A,0,0,1,1,Налоги,,,0
+225.1,Creante privind impozitul pe venit,Дебиторская задолженность по подоходному налогу,A,0,0,0,2,Налоги,,,0
+225.2,Creante privind taxa pe valoarea adaugata,Дебиторская задолженность по налогу на добавленную стоимость,A,0,0,0,2,Налоги,Контрагенты,,0
+225.3,Creante privind accizele,Дебиторская задолженность по акцизам,A,0,0,0,2,Налоги,,,0
+225.4,Creante privind alte impozite si taxe,Дебиторская задолженность по другим налогам и сборам,A,0,0,0,2,Налоги,,,0
+225.5,Alte creante ale bugetului,Прочая дебиторская задолженность бюджета,A,0,0,0,2,Налоги,,,0
+226,Creante ale personalului,Дебиторская задолженность персонала,A,0,0,1,1,,,,0
+226.1,Creante ale titularilor de avans,Дебиторская задолженность подотчетных лиц,A,0,0,0,2,Подотчетники,,,0
+226.2,Creante privind recuperarea prejudiciului material,Дебиторская задолженность по возмещению материального ущерба,A,0,0,0,2,Сотрудники,,,0
+226.3,Creante privind imprumuturile acordate personalului,"Дебиторская задолженность по займам, выданным персоналу",A,0,0,0,2,Сотрудники,,,0
+226.4,Alte creante ale personalului,Прочая дебиторская задолженность персонала,A,0,0,0,2,Сотрудники,,,0
+226.5,CREANTE PE TERMEN SCURT ALE PERSONALULUI PRIVIND ALTE OPERATII,ДЕБ-Я ЗАДОЛЖ-ТЬ ПЕРСОНАЛА ПО ПРОЧИМ ОПЕРАЦИЯМ,A,0,0,1,2,Сотрудники,,,0
+226.5.1,Contributii individuale privind fondul social aferent retinerii,Индивидуальные взносы по СоцФонду подлежащие удержанию,A,0,0,0,3,Сотрудники,,,0
+231,Creante privind veniturile din utilizarea de catre terti a activelor entitatii,Дебиторская задолженность по доходам от использования третьими лицами активов субъекта,A,0,0,1,1,Контрагенты,Договора,,0
+231.1,Creante privind leasingul,Дебиторская задолженность по лизингу,A,0,0,0,2,Контрагенты,Договора,,0
+231.2,Creante privind dobinzile si redeventele calculate,Дебиторская задолженность по начисленным процентам и роялти,A,0,0,0,2,Контрагенты,Договора,,0
+231.3,Creante privind dividendele calculate,Дебиторская задолженность по начисленным дивидендам,A,0,0,0,2,Контрагенты,Договора,,0
+231.4,Alte creante privind veniturile,Прочая дебиторская задолженность по доходам,A,0,0,0,2,Контрагенты,Договора,,0
+232,Creante preliminate,Предстоящая дебиторская задолженность,A,0,0,1,1,Налоги,,,0
+232.1,Creante preliminate privind decontarile cu bugetul,Предстоящая дебиторская задолженность по расчетам с бюджетом,A,0,0,0,2,Налоги,,,0
+232.2,Creante preliminate privind leasingul,Предстоящая дебиторская задолженность по лизингу,A,0,0,0,2,Налоги,,,0
+232.3,Alte creante preliminate,Прочая предстоящая дебиторская задолженность,A,0,0,0,2,Налоги,,,0
+233,Creante curente privind asigurarile,Текущая дебиторская задолженность по страхованию,A,0,0,1,1,Контрагенты,Договора,,0
+233.1,Creante curente ale companiilor de asigurari,Краткосрочная дебиторская задолженность страховых компаний,A,0,0,0,2,Контрагенты,Договора,,0
+234,Alte creante curente,Прочая текущая дебиторская задолженность,A,0,0,1,1,Контрагенты,Договора,,0
+234.1,Creante privind iesirea activelor imobilizate,Дебиторская задолженность по выбытию долгосрочных активов,A,0,0,0,2,Контрагенты,Договора,,0
+234.2,Creante privind reclamatiile inaintate si recunoscute,Дебиторская задолженность по предъявленным и признанным претензиям,A,0,0,0,2,Контрагенты,Договора,,0
+234.3,Creante privind alte operatii,Дебиторская задолженность по другим операциям,A,0,0,0,2,Контрагенты,Договора,,0
+241,Casa,КАССА,A,0,0,1,1,,,,0
+241.1,Casa in moneda nationala,КАССА В НАЦИОНАЛЬНОЙ ВАЛЮТЕ,A,0,0,0,2,,,,0
+241.2,Casa in valuta straina,КАССА В ИНОСТРАННОЙ ВАЛЮТЕ,A,1,0,0,2,,,,0
+241.3,Numerar in casierie legat,СВЯЗАННЫЕ ДЕНЕЖНЫЕ СРЕДСТВА,A,0,0,0,2,,,,0
+242,Conturi curente in moneda nationala,Текущие счета в национальной валюте,A,0,0,1,1,Банки,,,0
+242.1,Numerar la conturi nelegat,Несвязанные денежные средства на счетах,A,0,0,0,2,Банки,,,0
+242.2,Numerar la conturi legat,Связанные денежные средства на счетах,A,0,0,0,2,Банки,,,0
+243,Conturi curente in valuta straina,Текущие счета в иностранной валюте,A,1,0,1,1,Банки,,,0
+243.1,Numerar la conturi in tara,Денежные средства на счетах внутри страны,A,1,0,0,2,Банки,,,0
+243.2,Numerar la conturi in strainatate,Денежные средства на счетах за рубежом,A,1,0,0,2,Банки,,,0
+243.3,Numerar la conturi legat,Связанные денежные средства на счетах,A,1,0,0,2,Банки,,,0
+244,Alte conturi bancare,Другие банковские счета,A,1,0,1,1,,,,0
+244.1,Acreditive,АККРЕДИТИВЫ,A,1,0,0,2,Банки,,,0
+244.2,Carduri bancare,Банковские карточки,A,1,0,0,2,Банки,,,0
+244.3,Numerar la alte conturi bancare,Денежные средства на прочих банковских счетах,A,1,0,0,2,Банки,,,0
+245,Transferuri de numerar in expeditie,ДЕНЕЖНЫЕ ПЕРЕВОДЫ В ПУТИ,A,1,0,0,1,Банки,,,0
+246,Documente banesti,ДЕНЕЖНЫЕ ДОКУМЕНТЫ,A,1,0,0,1,,,,0
+251,Investitii financiare curente in parti neafiliate,Текущие финансовые инвестиции в неаффилированные стороны,A,0,0,1,1,Контрагенты,Договора,,0
+251.1,Valori mobiliare,Ценные бумаги,A,0,0,0,2,Контрагенты,Договора,,0
+251.2,Cote de participatie,Доли участия,A,0,0,0,2,Контрагенты,Договора,,0
+251.3,Depozite,ДЕПОЗИТЫ,A,0,0,0,2,Контрагенты,Договора,,0
+251.4,Imprumuturi acordate,Выданные займы,A,0,0,0,2,Контрагенты,Договора,,0
+251.5,Alte investitii financiare curente,Прочие текущие финансовые инвестиции,A,0,0,0,2,Контрагенты,Договора,,0
+252,Investitii financiare curente in parti afiliate,Текущие финансовые инвестиции в аффилированные стороны,A,0,0,1,1,Контрагенты,Договора,,0
+252.1,Valori mobiliare,Ценные бумаги,A,0,0,0,2,Контрагенты,Договора,,0
+252.2,Investitii pe termen scurt in intreprinderi asociate,Доли участия,A,0,0,0,2,Контрагенты,Договора,,0
+252.3,Depozite,Депозиты,A,0,0,0,2,Контрагенты,Договора,,0
+252.4,Imprumuturi acordate,Выданные займы,A,0,0,0,2,Контрагенты,Договора,,0
+252.5,Alte investitii financiare curente,Прочие текущие финансовые инвестиции,A,0,0,0,2,Контрагенты,Договора,,0
+261,Cheltuieli anticipate curente,Текущие расходы будущих периодов,A,0,1,0,1,ТекущРасхБудущихПериодов,,,0
+262,Alte active circulante,Прочие оборотные активы,AP,0,1,1,1,ШиныИАкумуляторы,,,0
+262.1,Автошины на складе,Автошины на складе,A,0,1,0,2,ШиныИАкумуляторы,Подотчетники,,0
+262.2,Автошины в эксплуатации,Автошины в эксплуатации,A,0,1,0,2,ШиныИАкумуляторы,Автомобили,,0
+262.3,Износ автошин,Износ автошин,P,0,1,0,2,ШиныИАкумуляторы,,,0
+262.4,Аккумуляторные батареи на складе,Аккумуляторные батареи на складе,A,0,1,0,2,ШиныИАкумуляторы,Подотчетники,,0
+262.5,Аккумуляторные батареи в эксплуатации,Аккумуляторные батареи в эксплуатации,A,0,1,0,2,ШиныИАкумуляторы,Автомобили,,0
+262.6,Износ аккумуляторных батарей,Износ аккумуляторных батарей,P,0,1,0,2,ШиныИАкумуляторы,,,0
+311,Capital social,УСТАВНЫЙ КАПИТАЛ,P,0,1,1,1,Акционеры,,,0
+311.1,Capital social,Уставный фонд,P,0,1,0,2,Акционеры,,,0
+311.2,Actiuni simple,ПРОСТЫЕ АКЦИИ,P,0,1,0,2,Акционеры,,,0
+311.3,Actiuni privilegiate,ПРИВИЛЕГИРОВАННЫЕ АКЦИИ,P,0,1,0,2,Акционеры,,,0
+311.4,Aporturi ale asociatilor (membrilor),ВКЛАДЫ,P,0,1,0,2,Акционеры,,,0
+311.5,Cote de participatie,ПАИ,P,0,1,0,2,Акционеры,,,0
+312,Capital suplimentar,ДОБАВОЧНЫЙ КАПИТАЛ,A,0,0,1,1,Акционеры,,,0
+312.1,Prime de aporturi,Эмиссионный доход,A,0,0,0,2,Акционеры,,,0
+312.2,Diferente din anularea sau instrainarea partilor sociale retrase,Разницы от аннулирования или отчуждения изъятых долей участия,A,0,0,0,2,Акционеры,,,0
+312.3,Alte elemente de capital suplimentar,Прочие элементы добавочного капитала,A,0,0,0,2,Акционеры,,,0
+313,Capital nevarsat,НЕОПЛАЧЕННЫЙ КАПИТАЛ,A,0,0,1,1,Акционеры,,,0
+313.1,Capital nevarsat privind partile sociale neachitate de proprietari,Неоплаченный капитал по неоплаченным собственниками долям  участия,A,0,0,0,2,Акционеры,,,0
+313.2,Capital nevarsat privind acoperirea pierderilor anilor precedenti,Неоплаченный капитал по покрытию убытков предыдущих лет,A,0,0,0,2,Акционеры,,,0
+314,Capital neinregistrat,Незарегистрированный капитал,P,0,0,1,1,Акционеры,,,0
+314.1,Actiuni neinregistrate emise la infiintarea societatii,"Незарегистрированные акции, выпущенные при создании общества",P,0,0,0,2,Акционеры,,,0
+314.2,Parti sociale pina la inregistrarea de stat a majorarii capitalului social,Доли участия до государственной регистрации увеличения уставного   капитала,P,0,0,0,2,Акционеры,,,0
+315,Capital retras,ИЗЪЯТЫЙ КАПИТАЛ,A,0,0,1,1,Акционеры,,,0
+315.1,Actiuni simple rascumparate,ВЫКУПЛЕННЫЕ ПРОСТЫЕ АКЦИИ,A,0,0,0,2,Акционеры,,,0
+315.2,Actiuni privilegiate rascumparate,ВЫКУПЛЕННЫЕ ПРИВИЛЕГИРОВАННЫЕ АКЦИИ,A,0,0,0,2,Акционеры,,,0
+315.3,Aporturi si cote de participatie retrase,ИЗЪЯТЫЕ ВКЛАДЫ И ПАИ,A,0,0,0,2,Акционеры,,,0
+321,Capital de rezerva,Резервный капитал,P,0,0,0,1,Фонды,,,0
+322,Rezerve statutare,Уставные резервы,AP,0,0,0,1,Фонды,,,0
+323,Alte rezerve,Прочие резервы,AP,0,0,0,1,Фонды,,,0
+331,Corectii ale rezultatelor anilor precedenti,Поправки результатов прошлых лет,AP,0,0,1,1,ГодФормирования,,,0
+331.1,Corectarea rezultatelor perioadelor precedente,ПОПРАВКА ПРИБЫЛИ ПРЕДЫДУЩИХ ПЕРИОДОВ,AP,0,0,0,2,ГодФормирования,,,0
+331.2,Corectarea pierderilor perioadelor precedente,ПОПРАВКА УБЫТКОВ ПРЕДЫДУЩИХ ПЕРИОДОВ,AP,0,0,0,2,ГодФормирования,,,0
+332,Profit nerepartizat (pierdere neacoperita) al anilor precedenti,Нераспределенная прибыль (непокрытый убыток) прошлых лет,AP,0,0,1,1,ГодФормирования,,,0
+332.1,Profit nerepartizat al anilor precedenti,НЕРАСПРЕДЕЛЕННАЯ ПРИБЫЛЬ  ПРОШЛЫХ ЛЕТ,AP,0,0,0,2,ГодФормирования,,,0
+332.2,Pierdere neacoperita a anilor precedenti,НЕРАСПРЕДЕЛЕННЫЕ  УБЫТКИ  ПРОШЛЫХ ЛЕТ,AP,0,0,0,2,ГодФормирования,,,0
+333,Profit net (pierdere neta) al perioadei de gestiune,Чистая прибыль (чистый убыток) отчетного периода,P,0,0,1,1,,,,0
+333.1,Profit net al perioadei de gestiune,ЧИСТАЯ ПРИБЫЛЬ ОТЧЕТНОГО ПЕРИОДА,P,0,0,0,2,,,,0
+333.2,Pierdere neta a perioadei de gestiune,ЧИСТЫЙ УБЫТОК ОТЧЕТНОГО ПЕРИОДА,P,0,0,0,2,,,,0
+334,Profit utilizat al perioadei de gestiune,Использованная прибыль отчетного периода,P,0,0,0,1,Акционеры,,,0
+335,Rezultat din tranzitia la noile reglementari contabile,Результат от перехода на новые нормативные акты по бухгалтерскому учету,A,0,0,0,1,,,,0
+336,Чистый профицит (чистый дефицит) отчетного периода,Чистый профицит (чистый дефицит) отчетного периода,AP,0,0,1,1,ГодФормирования,,,0
+336.1,Чистый профицит отчетного периода,Чистый профицит отчетного периода,P,0,0,0,2,ГодФормирования,,,0
+336.2,Чистый дефицит отчетного периода,Чистый дефицит отчетного периода,A,0,0,0,2,ГодФормирования,,,0
+341,Fonduri,Фонды,P,0,0,1,1,,,,0
+341.1,Aporturi initiale ale fondatorilor organizatiilor necomerciale,Первоначальные вклады учредителей некоммерческих организаций,P,0,0,0,2,,,,0
+341.2,Fondul de active imobilizate,Фонд долгосрочных активов,P,0,0,0,2,,,,0
+341.3,Fondul de autofinantare,Фонд самофинансирования,P,0,0,0,2,,,,0
+341.4,Alte fonduri,Прочие фонды,P,0,0,0,2,,,,0
+342,Subventii entitatilor cu proprietate publica,Субсидии субъектов с публичной собственностью,P,0,0,1,1,,,,0
+342.1,Subventii aferente activelor imobilizate,Субсидии по долгосрочным активам,P,0,0,0,2,,,,0
+342.2,Alte subventii,Прочие субсидии,P,0,0,0,2,,,,0
+343,Alte elemente de capital propriu,Прочие элементы собственного капитала,P,0,0,0,1,,,,0
+351,Rezultat financiar total,ИТОГОВЫЙ ФИНАНСОВЫЙ РЕЗУЛЬТАТ,AP,0,0,0,1,,,,0
+411,Credite bancare pe termen lung,ДОЛГОСРОЧНЫЕ КРЕДИТЫ БАНКОВ,P,0,0,1,1,Контрагенты,Договора,,0
+411.1,Credite bancare in moneda nationala,Кредиты банков в национальной валюте,P,0,0,0,2,Контрагенты,Договора,,0
+411.2,Credite bancare pe termen lung in valuta straina,Кредиты банков в иностранной валюте,P,1,0,0,2,Контрагенты,Договора,,0
+411.3,Datorii convertibile privind creditele bancare,Конвертируемые обязательства по кредитам банков,P,1,0,0,2,Контрагенты,Договора,,0
+411.4,Alte credite bancare pe termen lung,Прочие долгосрочные кредиты банков,P,1,0,0,2,Контрагенты,Договора,,0
+412,Imprumuturi pe termen lung,ДОЛГОСРОЧНЫЕ ЗАЙМЫ,P,1,0,1,1,,,,0
+412.1,Imprumuturi din parti neafiliate,Займы от неаффилированных сторон,P,1,0,0,2,Контрагенты,Договора,,0
+412.2,Imprumuturi din parti afiliate,Займы от аффилированных сторон,P,1,0,0,2,Контрагенты,Договора,,0
+412.3,Imprumuturi din emisiunea de obligatiuni,Займы путем эмиссии облигаций,P,1,0,0,2,Контрагенты,Договора,,0
+412.4,Imprumuturi de la personalul entitatii,Займы от персонала субъекта,P,1,0,0,2,Сотрудники,,,0
+412.5,Datorii convertibile privind imprumuturile,Конвертируемые обязательства  по займам,P,1,0,0,2,Контрагенты,Договора,,0
+412.6,Alte imprumuturi pe termen lung,Прочие долгосрочные займы,P,1,0,0,2,Контрагенты,Договора,,0
+413,Datorii de arenda pe termen lung,Долгосрочные обязательства по финансовому лизингу,P,1,0,0,1,Контрагенты,Договора,,0
+421,Datorii comerciale pe termen lung,Долгосрочные коммерческие обязательства,P,0,0,1,1,Контрагенты,Договора,,0
+421.1,Datorii comerciale pe termen lung,Обязательства аффилированным сторонам внутри страны,P,0,0,0,2,Контрагенты,Договора,,0
+421.2,Datorii comerciale in strainatate,Обязательства аффилированным сторонам из-за рубежа,P,0,0,0,2,Контрагенты,Договора,,0
+421.3,Alte datorii comerciale,Прочие обязательства аффилированным сторонам,P,0,0,0,2,Контрагенты,Договора,,0
+422,Datorii fata de partile afiliate pe termen lung,Долгосрочные обязательства аффилированным сторонам,P,0,0,1,1,Контрагенты,Договора,,0
+422.1,Datorii fata de partile afiliate din tara,Обязательства аффилированным сторонам внутри страны,P,0,0,0,2,Контрагенты,Договора,,0
+422.2,Datorii fata de partile afiliate din strainatate,Обязательства аффилированным сторонам из-за рубежа,P,0,0,0,2,Контрагенты,Договора,,0
+422.3,Alte datorii fata de partile afiliate,Прочие обязательства аффилированным сторонам,P,0,0,0,2,Контрагенты,Договора,,0
+423,Avansuri primite pe termen lung,ДОЛГОСРОЧНЫЕ АВАНСЫ ПОЛУЧЕННЫЕ,P,1,0,1,1,Контрагенты,Договора,,0
+423.1,Avansuri primite din tara,"Авансы, полученные в  стране",P,1,0,0,2,Контрагенты,Договора,,0
+423.2,Avansuri primite din strainatate,"Авансы, полученные из-за рубежа",P,1,0,0,2,Контрагенты,Договора,,0
+424,Venituri anticipate pe termen lung,Долгосрочные доходы будущих периодов,P,0,0,1,1,Доходы,,,0
+424.1,Subventii,Субсидии,P,0,0,0,2,Доходы,,,0
+424.2,Alte venituri anticipate pe termen lung,Прочие долгосрочные доходы будущих периодов,P,0,0,0,2,Доходы,,,0
+425,Finantari si incasari cu destinatie speciala pe termen lung,Долгосрочные целевые финансирование и поступления,P,1,0,1,1,Контрагенты,Договора,,0
+425.1,Finantari cu destinatie speciala din buget,ЦЕЛЕВОЕ ФИНАНСИРОВАНИЕ ИЗ БЮДЖЕТА,P,1,0,0,2,Контрагенты,Договора,,0
+425.2,Incasari de mijloace cu destinatie speciala de la alte intreprinderi,ЦЕЛЕВОЕ ПОСТУПЛЕНИЕ СРЕДСТВ ОТ ДРУГИХ ПРЕДПРИЯТИЙ,P,1,0,0,2,Контрагенты,Договора,,0
+425.3,Alte finantari si incasari cu destinatie speciala,ПРОЧИЕ ЦЕЛЕВЫЕ ПОСТУПЛЕНИЯ И ФИНАНСИРОВАНИЯ,P,1,0,0,2,Контрагенты,Договора,,0
+426,Provizioane pe termen lung,Долгосрочные оценочные резервы,P,1,0,0,1,Контрагенты,,,0
+427,Datorii pe termen lung privind bunurile primite in gestiune economica,"Долгосрочные обязательства по имуществу, полученному в хозяйственное ведение",P,1,0,0,1,Контрагенты,,,0
+428,Alte datorii pe termen lung,Прочие долгосрочные обязательства,P,1,0,0,1,Контрагенты,,,0
+511,Credite bancare pe termen scurt,КРАТКОСРОЧНЫЕ КРЕДИТЫ БАНКОВ,P,0,0,1,1,Контрагенты,Договора,,0
+511.1,Credite bancare in moneda nationala,КРАТКОСРОЧНЫЕ КРЕДИТЫ БАНКОВ В НАЦИОНАЛЬНОЙ ВАЛЮТЕ,P,0,0,0,2,Контрагенты,Договора,,0
+511.2,Credite bancare in valuta straina,КРАТКОСРОЧНЫЕ КРЕДИТЫ БАНКОВ В ИНОСТРАННОЙ ВАЛЮТЕ,P,1,0,0,2,Контрагенты,Договора,,0
+511.3,Credite bancare in moneda nationala restante,ПРОСРОЧЕННЫЕ КРЕДИТЫ БАНКОВ В НАЦИОНАЛЬНОЙ ВАЛЮТЕ,P,0,0,0,2,Контрагенты,Договора,,0
+511.4,Credite bancare in valuta straina restante,ПРОСРОЧЕННЫЕ КРЕДИТЫ БАНКОВ В ИНОСТРАННОЙ ВАЛЮТЕ,P,1,0,0,2,Контрагенты,Договора,,0
+511.5,Alte credite bancare pe termen scurt,Прочие краткосрочные кредиты банков,P,1,0,0,2,Контрагенты,Договора,,0
+511.6,Dobinzi aferente creditelor bancare,Проценты по кредитам банков,P,1,0,0,2,Контрагенты,Договора,,0
+512,Imprumuturi pe termen scurt,КРАТКОСРОЧНЫЕ ЗАЙМЫ,P,1,0,1,1,,,,0
+512.1,Imprumuturi de la parti neafiliate,Займы от неаффилированных сторон,P,1,0,0,2,Контрагенты,Договора,,0
+512.2,Imprumuturi de la parti afiliate,Займы от аффилированных сторон,P,1,0,0,2,Контрагенты,Договора,,0
+512.3,Imprumuturi din emisiunea de obligatiuni,Займы путем эмиссии облигаций,P,1,0,0,2,Контрагенты,Договора,,0
+512.4,Imprumuturi de la personalul entitatii,Займы от персонала субъекта,P,1,0,0,2,Сотрудники,,,0
+512.5,Alte imprumuturi pe termen scurt,Прочие краткосрочные займы,P,1,0,0,2,Контрагенты,Договора,,0
+512.6,Dobinzi aferente imprumuturilor,Проценты по займам,P,1,0,0,2,Контрагенты,Договора,,0
+521,Datorii comerciale curente,Текущие коммерческие обязательства,P,0,0,1,1,,,,0
+521.1,Datorii comerciale in tara,Коммерческие обязательства внутри страны,P,0,0,0,2,Контрагенты,Договора,,0
+521.2,Datorii comerciale in strainatate,Коммерческие обязательства из-за рубежа,P,1,0,0,2,Контрагенты,Договора,,0
+521.3,Alte datorii comerciale,Прочие коммерческие обязательства,P,0,0,0,2,Контрагенты,Договора,,0
+521.4,,Векселя,P,0,0,0,2,Контрагенты,Договора,,0
+521.5,,Обязательства по доле земельного участка,P,0,0,0,2,Сотрудники,,,0
+522,Datorii curente fata de partile afiliate,Текущие обязательства аффилированным сторонам,P,0,0,1,1,Контрагенты,Договора,,0
+522.1,Datorii fata de partile afiliate din tara,Обязательства аффилированным сторонам внутри страны,P,0,0,0,2,Контрагенты,Договора,,0
+522.2,Datorii fata de partile afiliate din strainatate,Обязательства аффилированным сторонам из-за рубежа,P,0,0,0,2,Контрагенты,Договора,,0
+522.3,Alte datorii fata de partile afiliate,Прочие обязательства аффилированным сторонам,P,0,0,0,2,Контрагенты,Договора,,0
+523,Avansuri primite curente,Текущие авансы полученные,P,0,0,1,1,Контрагенты,Договора,,0
+523.1,Avansuri primite din tara,Авансы полученные в стране,P,0,0,0,2,Контрагенты,Договора,,0
+523.2,Avansuri primite din strainatate,Авансы полученные из-за рубежа,P,1,0,0,2,Контрагенты,Договора,,0
+531,Datorii fata de personal privind retribuirea muncii,Обязательства персоналу по оплате труда,P,0,0,1,1,Сотрудники,,,0
+531.1,Datorii salariale,Обязательства по оплате труда,P,0,0,0,2,Сотрудники,,,0
+531.2,Datorii fata de deponenti,Обязательства депонентам,P,0,0,0,2,Сотрудники,,,0
+532,Datorii fata de personal privind alte operatii,Обязательства персоналу по другим операциям,P,0,0,1,1,,,,0
+532.1,Datorii fata de titularii de avans,Обязательства подотчетным лицам,P,0,0,0,2,Подотчетники,,,0
+532.2,Datorii fata de personal privind alte operatii,Обязательства персоналу по другим операциям,P,0,0,0,2,Сотрудники,,,0
+533,Datorii privind asigurarile sociale si medicale,Обязательства по социальному и медицинскому страхованию,P,0,0,1,1,,,,0
+533.1,Datorii fata de bugetul asigurarilor sociale de stat,Обязательства бюджету государственного социального страхования,P,0,0,1,2,Контрагенты,Договора,,0
+533.1.1,Datorii fata de Fondul Social (companie),ОБЯЗАТЕЛЬСТВА ПО СОЦ. ФОНДУ (с предприятия),P,0,0,0,3,Контрагенты,Договора,,0
+533.1.2,Datorii fata de Fondul Social (individuala),ОБЯЗАТЕЛЬСТВА ПО СОЦ. ФОНДУ  (индивидуальные),P,0,0,0,3,Контрагенты,Договора,,0
+533.1.3,Datorii La Fondul sociale adresate,Обяз Соц Фонду РМ Адресные,P,0,0,0,3,Контрагенты,Договора,,0
+533.2,Datorii fata de fondurile asigurarii obligatorii de asistenta medicala,Обязательства фондам обязательного медицинского страхования,P,0,0,0,2,Налоги,,,0
+533.3,Alte datorii privind asigurarile sociale si medicale,Прочие обязательства по социальному и медицинскому страхованию,P,0,0,0,2,Налоги,,,0
+533.4,Datorii privind asigurarea persoanelor,ОБЯЗАТЕЛЬСТВА ПО ЛИЧНОМУ СТРАХОВАНИЮ,P,0,0,0,2,Контрагенты,Сотрудники,,0
+533.5,Datorii privind asigurarea bunurilor,ОБЯЗАТЕЛЬСТВА ПО ИМУЩЕСТВЕННОМУ СТРАХОВАНИЮ,P,0,0,0,2,Контрагенты,ОсновныеСредства,,0
+533.6,Contributii medicale calculate,Начисленные взносы по МедСтрахованию,P,0,0,0,2,Налоги,,,0
+534,Datorii fata de buget,Обязательства бюджету,P,0,0,1,1,Налоги,,,0
+534.1,Datorii privind impozitul pe venit din activitatea de intreprinzator si profesionala,Обязательства по подоходному налогу от предпринимательской и профессиональной деятельности,P,0,0,1,2,Налоги,,,0
+534.1.1,Datorii privind impozitul pe venit de la persoanele juridice,ОБЯЗАТЕЛЬСТА ПО ПОДОХОДНОМУ НАЛОГУ С ЮРИДИЧЕСКИХ ЛИЦ,P,0,0,0,3,Налоги,,,0
+534.1.2,Datorii privind impozitul pe venit retinute,Обяз. По ПН удержаному из доходов (не зарп),P,0,0,0,3,Налоги,,,0
+534.2,Datorii privind impozitul pe venit din salariu,Обязательства по подоходному налогу от оплаты труда,P,0,0,1,2,Налоги,,,0
+534.2.1,Datorii referitor la impozit pe venit privind salariile,Обяз-ва по ПН с физ-х лиц (по зарплате),P,0,0,0,3,Налоги,Сотрудники,,0
+534.2.2,Datorii privind impozit pe venit de la alte venituri,Обяз-ва по ПН  с услуг и других  доходов,P,0,0,0,3,Налоги,,,0
+534.3,Datorii privind impozitul pe venit retinut la sursa de plata,"Обязательства по подоходному налогу, удержанному у источника выплаты",P,0,0,0,2,Налоги,,,0
+534.4,Datorii privind taxa pe valoarea adaugata,Обязательства по налогу на добавленную стоимость,P,0,0,0,2,Налоги,,,0
+534.5,Datorii privind accizele,ОБЯЗАТЕЛЬСТВА ПО АКЦИЗАМ,P,0,0,0,2,Налоги,,,0
+534.6,Datorii privind alte impozite si taxe,ОБЯЗАТЕЛЬСТА ПО ДРУГИМ НАЛОГАМ И СБОРАМ,P,0,0,0,2,Налоги,,,0
+534.7,Datorii privind sanctiunile,Обязательства по санкциям,P,0,0,0,2,Налоги,,,0
+534.8,Alte datorii fata de buget,Прочие обязательства бюджету,P,0,0,0,2,Налоги,,,0
+535,Venituri anticipate curente,ТЕКУЩИЕ ДОХОДЫ БУДУЩИХ ПЕРИОДОВ,P,0,0,1,1,,,,0
+535.1,Subventii,Субсидии,P,0,0,0,2,Доходы,,,0
+535.2,Alte venituri anticipate curente,Прочие текущие доходы будущих периодов,P,0,0,0,2,Доходы,,,0
+536,Datorii fata de proprietari,Обязательства собственникам,P,0,0,1,1,,,,0
+536.1,Datorii privind dividendele calculate,Обязательства по начисленным дивидендам,P,0,0,0,2,Контрагенты,Договора,,0
+536.2,Datorii privind alte operatii,Обязательства по прочим операциям,P,0,0,0,2,Контрагенты,Договора,,0
+537,Finantari si incasari cu destinatie speciala curente,Текущие целевые финансирование и поступления,P,0,0,0,1,Контрагенты,Договора,,0
+538,Provizioane curente,Текущие оценочные резервы,P,0,0,0,1,,,,0
+541,Datorii preliminate,Предстоящие обязательства,P,0,0,1,1,,,,0
+541.1,Datorii preliminate privind decontarile cu bugetul,Предстоящие обязательства по расчетам с бюджетом,P,0,0,0,2,Налоги,,,0
+541.2,Datorii preliminate privind primele de asigurare obligatorie de asistenta medicala,Предстоящие обязательства по взносам обязательного медицинского страхования,P,0,0,0,2,Налоги,,,0
+541.3,Datorii preliminate privind leasingul financiar,Предстоящие обязательства по финансовому лизингу,P,0,0,0,2,Контрагенты,Договора,,0
+541.4,Alte datorii preliminate,Прочие предстоящие обязательства,P,0,0,0,2,Контрагенты,Договора,,0
+542,Datorii privind asigurarea bunurilor si a persoanelor,Обязательства по имущественному и личному страхованию,P,0,0,0,1,Контрагенты,Договора,,0
+543,Datorii curente privind bunurile primite in gestiune economica,"Текущие обязательства по имуществу, полученному в хозяйственное ведение",P,0,0,0,1,Контрагенты,Договора,,0
+544,Alte datorii curente,Прочие текущие обязательства,P,0,0,1,1,Контрагенты,Договора,,0
+544.1,Datorii privind sanctiunile comerciale,Обязательства по торговым санкциям,P,0,0,0,2,Контрагенты,Договора,,0
+544.2,Alte datorii calculate curente,Прочие текущие  начисленные обязательства,P,0,0,1,2,Контрагенты,Договора,,0
+544.2.1,Datorii pe termen scurt la cotizatiile sindicale,КРАТКОСРОЧНЫЕ ОБЯЗАТЕЛЬСТВА ПО ОТЧИСЛЕНИЯМ В ПРОФСОЮЗНЫЙ ФОН,P,0,0,0,3,Контрагенты,Договора,,0
+544.2.2,Datorii pe termen scurt referitor la alimente,КРАТКОСРОЧНЫЕ ОБЯЗАТЕЛЬСТВА по алиментам,P,0,0,0,3,Контрагенты,Договора,Сотрудники,0
+544.2.3,Datorii pe termen scurt privind alti creditori,КРАТКОСРОЧНЫЕ ОБЯЗАТЕЛЬСТВА ДРУГИМ КРЕДИТОРАМ,P,0,0,0,3,Контрагенты,Договора,,0
+611,Venituri din vinzari,Доходы от продаж,P,0,0,1,1,Доходы,,,0
+611.1,Venituri din vinzarea produselor,ДОХОДЫ ОТ РЕАЛИЗАЦИИ ПРОДУКЦИИ,P,0,0,0,2,Доходы,,,0
+611.2,Venituri din vinzarea marfurilor,ДОХОДЫ ОТ РЕАЛИЗАЦИИ ТОВАРОВ,P,0,0,0,2,Доходы,,,0
+611.3,Venituri din prestarea serviciilor,ДОХОДЫ ОТ ОКАЗАНИЯ УСЛУГ,P,0,0,0,2,Доходы,,,0
+611.4,Venituri din executarea lucrarilor,Доходы от выполнения работ,P,0,0,0,2,Доходы,,,0
+611.5,Venituri din contracte de constructie,Доходы по договорам строительства,P,0,0,0,2,Доходы,,,0
+611.6,"Venituri din contracte de leasing operational si financiar (arenda, locatiune)","Доходы по договорам операционного и финансового лизинга (аренды, имущественного найма)",P,0,0,0,2,Доходы,,,0
+611.7,Venituri din contracte de microfinantare,Доходы по договорам микрофинансирования,P,0,0,0,2,Доходы,,,0
+611.8,Alte venituri din vinzari,Прочие доходы от продаж,P,0,0,0,2,Доходы,,,0
+612,Alte venituri din activitatea operationala,Другие доходы от операционной деятельности,P,0,0,1,1,Доходы,,,0
+612.1,Venituri din iesirea altor active circulante,Доходы от выбытия других оборотных активов,P,0,0,0,2,Доходы,,,0
+612.2,Venituri din sanctiuni,Доходы от санкций,P,0,0,0,2,Доходы,,,0
+612.3,Venituri din recuperarea prejudiciului material,Доходы от возмещения материального ущерба,P,0,0,0,2,Доходы,,,0
+612.4,Venituri din plusurile de active imobilizate si circulante constatate la inventariere,"Доходы от излишков долгосрочных и оборотных активов, выявленных при инвентаризации",P,0,0,0,2,Доходы,,,0
+612.5,Venituri din decontarea datoriilor cu termen de prescriptie expirat,Доходы от списания обязательств с истекшим сроком исковой давности,P,0,0,0,2,Доходы,,,0
+612.6,Alte venituri operationale,Прочие операционные доходы,P,0,0,0,2,Доходы,,,0
+616,Venituri aferente mijloacelor cu destinatie speciala,"Доходы, относящиеся к целевым средствам",P,0,0,0,1,Доходы,,,0
+617,Alte venituri (cu exceptia veniturilor din activitatea economica),Другие доходы (за исключением доходов от экономической деятельности),P,0,0,0,1,Доходы,,,0
+618,Venituri din activitatea economica,Доходы от экономической деятельности,P,0,0,0,1,Доходы,,,0
+621,Venituri din operatiuni cu active imobilizate,Доходы от операций с долгосрочными активами,P,0,0,1,1,Доходы,,,0
+621.1,Venituri din iesirea imobilizarilor necorporale,Доходы от выбытия нематериальных активов,P,0,0,0,2,Доходы,,,0
+621.2,Venituri din iesirea activelor materiale pe termen lung,Доходы от выбытия долгосрочных материальных активов,P,0,0,0,2,Доходы,,,0
+621.3,Venituri din iesirea investitiilor financiare pe termen lung,Доходы от выбытия долгосрочных финансовых инвестиций,P,0,0,0,2,Доходы,,,0
+621.4,Venituri din iesirea investitiilor imobiliare,Доходы от выбытия инвестиционной недвижимости,P,0,0,0,2,Доходы,,,0
+621.5,Venituri din iesirea altor active imobilizate,Доходы от выбытия других долгосрочных активов,P,0,0,0,2,Доходы,,,0
+621.6,Venituri din reluarea pierderilor din deprecierea activelor imobilizate,Доходы от восстановления убытков от обесценения долгосрочных активов,P,0,0,0,2,Доходы,,,0
+621.7,Alte venituri din operatiuni cu active imobilizate,Прочие доходы от операций с долгосрочными активами,P,0,0,0,2,Доходы,,,0
+622,Venituri financiare,Финансовые доходы,P,0,0,1,1,Доходы,,,0
+622.1,Venituri din diferente de curs valutar,Доходы от курсовых валютных разниц,P,0,0,0,2,Доходы,,,0
+622.2,Venituri din diferente de suma,Доходы от суммовых разниц,P,0,0,0,2,Доходы,,,0
+622.3,Venituri din redevente,Доходы  в виде роялти,P,0,0,0,2,Доходы,,,0
+622.4,Venituri din active imobilizate si circulante intrate cu titlu gratuit,Доходы от безвозмездно поступивших долгосрочных и оборотных активов,P,0,0,0,2,Доходы,,,0
+622.5,Venituri din dividende si participatii in alte entitati,Доходы в виде дивидендов и участия в других субъектах,P,0,0,0,2,Доходы,,,0
+622.6,Venituri din dobinzi aferente altor activitatii,Доходы в виде процентов от других видов деятельности,P,0,0,0,2,Доходы,,,0
+622.7,Alte venituri financiare,Прочие финансовые доходы,P,0,0,0,2,Доходы,,,0
+623,Venituri exceptionale,ЧРЕЗВЫЧАЙНЫЕ ДОХОДЫ,P,0,0,1,1,Доходы,,,0
+623.1,Venituri din compensarea pierderilor din calamitati,Доходы от компенсации убытков от стихийных бедствий,P,0,0,0,2,Доходы,,,0
+623.2,Venituri din compensarea pierderilor din alte evenimente exceptionale,Доходы от компенсации убытков от других чрезвычайных событий,P,0,0,0,2,Доходы,,,0
+623.3,Alte venituri exceptionale,Прочие чрезвычайные доходы,P,0,0,0,2,Доходы,,,0
+711,Costul vinzarilor,СЕБЕСТОИМОСТЬ ПРОДАЖ,A,0,0,1,1,ЭлементыЗатрат,,,0
+711.1,Valoarea contabila a produselor vindute,Балансовая стоимость реализованной продукции,A,0,0,0,2,ЭлементыЗатрат,,,0
+711.2,Valoarea contabila a marfurilor vindute,Балансовая стоимость реализованных товаров,A,0,0,0,2,ЭлементыЗатрат,,,0
+711.3,Costul serviciilor prestate,Себестоимость оказанных услуг,A,0,0,0,2,ЭлементыЗатрат,,,0
+711.4,Costul lucrarilor executate tertilor,Себестоимость выполненных работ,A,0,0,0,2,ЭлементыЗатрат,,,0
+711.5,Costuri aferente contractelor de constructie,Себестоимость по договорам строительства,A,0,0,0,2,ЭлементыЗатрат,,,0
+711.6,"Costuri aferente contractelor de leasing operational si financiar (arenda, locatiune)","Себестоимость по договорам операционного и финансового лизинга (аренды, имущественного найма)",A,0,0,0,2,ЭлементыЗатрат,,,0
+711.7,Costuri aferente contractelor de microfinantare,Себестоимость по договорам микрофинансирования,A,0,0,0,2,ЭлементыЗатрат,,,0
+711.8,Alte costuri aferente veniturilor din vinzari,"Прочие затраты, связанные с доходами от продаж",A,0,0,0,2,ЭлементыЗатрат,,,0
+712,Cheltuieli de distribuire,Расходы на реализацию,A,0,0,1,1,ЭлементыЗатрат,,,0
+712.1,Cheltuieli cu personalul comercial,Расходы на коммерческий персонал,A,0,0,0,2,ЭлементыЗатрат,,,0
+712.2,"Cheltuieli privind amortizarea, intretinerea si reparatia activelor imobilizate cu destinatie comerciala","Расходы на амортизацию, содержание и ремонт долгосрочных активов коммерческого назначения",A,0,0,0,2,ЭлементыЗатрат,,,0
+712.3,Cheltuieli cu ambalajele si alte materiale utilizate la comercializarea produselor si marfurilor,"Расходы на упаковку и другие материалы, использованные при продаже  продукции и товаров",A,0,0,0,2,ЭлементыЗатрат,,,0
+712.4,Cheltuieli de transportare a produselor si marfurilor,Расходы на транспорт продукции и товаров,A,0,0,0,2,ЭлементыЗатрат,,,0
+712.5,Cheltuieli de publicitate si marketing,Расходы на рекламу и маркетинг,A,0,0,0,2,ЭлементыЗатрат,,,0
+712.6,Cheltuieli privind reparatiile si deservirea produselor si marfurilor in perioada de garantie,Расходы на ремонт и обслуживание продукции и товаров в гарантийный период,A,0,0,0,2,ЭлементыЗатрат,,,0
+712.7,Cheltuieli privind creantele comerciale compromise,Расходы по безнадежной дебиторской задолженности,A,0,0,0,2,ЭлементыЗатрат,,,0
+712.8,Cheltuieli privind returnarile si reducerile,Расходы по возвратам и снижению цен,A,0,0,0,2,ЭлементыЗатрат,,,0
+712.9,Alte cheltuieli de distribuire,Прочие расходы на реализацию,A,0,0,0,2,ЭлементыЗатрат,,,0
+713,Cheltuieli administrative,Административные расходы,A,0,0,1,1,ЭлементыЗатрат,,,0
+713.1,Cheltuieli cu personalul administrativ,Расходы на административный персонал,A,0,0,1,2,ЭлементыЗатрат,,,0
+713.1.1,Cheltuieli salariale privind personalul de conducere,Расходы на зарплату АУП,A,0,0,0,3,ЭлементыЗатрат,,,0
+713.1.2,Cheltuieli privind fondul social personalul de conducere,Расходы на соцстрах АУП,A,0,0,0,3,ЭлементыЗатрат,,,0
+713.1.3,Cheltuieli privind fondul medical al angajatilor,Расходы на МедСтрах персонала,A,0,0,0,3,ЭлементыЗатрат,,,0
+713.2,"Cheltuieli privind amortizarea, intretinerea si reparatia activelor imobilizate cu destinatie administrativa","Расходы на амортизацию, содержание и ремонт долгосрочных активов административного назначения",A,0,0,0,2,ЭлементыЗатрат,,,0
+713.3,"Cheltuieli cu impozitele si taxele, cu exceptia impozitului pe venit","Расходы по налогам и сборам, за исключением подоходного налога",A,0,0,0,2,ЭлементыЗатрат,,,0
+713.4,Cheltuieli in scopuri de filantropie si sponsorizare,Расходы на благотворительность и спонсирование,A,0,0,0,2,ЭлементыЗатрат,,,0
+713.5,Cheltuieli privind serviciile cu destinatie administrativa,Расходы по услугам административного назначения,A,0,0,0,2,ЭлементыЗатрат,,,0
+713.6,Cheltuieli de protocol (reprezentanta),Представительские расходы,A,0,0,0,2,ЭлементыЗатрат,,,0
+713.7,Cheltuieli privind delegarea personalului administrativ,Расходы на командировки административного персонала,A,0,0,0,2,ЭлементыЗатрат,,,0
+713.8,Alte cheltuieli administrative,Прочие административные расходы,A,0,0,1,2,ЭлементыЗатрат,,,0
+713.8.1,Amortizarea OMVSD generale si administrative,Износ МБП общ-хоз назначения,A,0,0,0,3,ЭлементыЗатрат,,,0
+713.8.2,Altele,Прочие,A,0,0,0,3,ЭлементыЗатрат,,,0
+714,Alte cheltuieli din activitatea operationala,Другие расходы операционной деятельности,A,0,0,1,1,ЭлементыЗатрат,,,0
+714.1,Valoarea contabila si cheltuielile aferente altor active circulante iesite,Балансовая стоимость и расходы по выбывшим другим оборотным активам,A,0,0,0,2,ЭлементыЗатрат,,,0
+714.2,Cheltuieli privind sanctiunile,Расходы по санкциям,A,0,0,0,2,ЭлементыЗатрат,,,0
+714.3,Cheltuieli privind dobinzile,Расходы по процентам,A,0,0,0,2,ЭлементыЗатрат,,,0
+714.4,Cheltuieli privind lipsurile si pierderile din deteriorarea activelor imobilizate si circulante,Расходы по недостачам и потерям от порчи долгосрочных и оборотных активов,A,0,0,0,2,ЭлементыЗатрат,,,0
+714.5,"Cheltuieli privind creantele compromise decontate, cu exceptia celor comerciale","Расходы по списанной дебиторской задолженности, за исключением коммерческой",A,0,0,0,2,ЭлементыЗатрат,,,0
+714.6,Cheltuieli aferente evaluarii stocurilor la valoarea realizabila neta,Расходы от оценки запасов по чистой стоимости реализации,A,0,0,0,2,ЭлементыЗатрат,,,0
+714.7,Alte cheltuieli operationale,Прочие операционные расходы,A,0,0,0,2,ЭлементыЗатрат,,,0
+716,Cheltuieli aferente mijloacelor cu destinatie speciala,"Расходы, относящиеся к целевым средствам",A,0,0,0,1,ЭлементыЗатрат,,,0
+717,Alte cheltuieli (cu exceptia cheltuielilor din activitatea economica),Другие расходы (за исключением расходов от экономической деятельности),A,0,0,0,1,ЭлементыЗатрат,,,0
+718,Cheltuieli din activitatea economica,Расходы от экономической деятельности,A,0,0,0,1,ЭлементыЗатрат,,,0
+721,Cheltuieli cu active imobilizate,"Расходы, связанные с долгосрочными активами",A,0,0,1,1,ЭлементыЗатрат,,,0
+721.1,Valoarea contabila si cheltuielile aferente imobilizarilor necorporale iesite,Балансовая стоимость и расходы по выбывшим нематериальным активам,A,0,0,0,2,ЭлементыЗатрат,,,0
+721.2,Valoarea contabila si cheltuielile aferente imobilizarilor corporale iesite,Балансовая стоимость и расходы по выбывшим долгосрочным материальным активам,A,0,0,0,2,ЭлементыЗатрат,,,0
+721.3,Valoarea contabila si cheltuielile aferente investitiilor financiare pe termen lung iesite,Балансовая стоимость и расходы по выбывшим долгосрочным финансовым инвестициям,A,0,0,0,2,ЭлементыЗатрат,,,0
+721.4,Valoarea contabila si cheltuielile aferente investitiilor imobiliare iesite,Балансовая стоимость и расходы по выбывшей инвестиционной недвижимости,A,0,0,0,2,ЭлементыЗатрат,,,0
+721.5,Valoarea contabila si cheltuielile aferente altor active imobilizate iesite,Балансовая стоимость и расходы по выбывшим другим долгосрочным активам,A,0,0,0,2,ЭлементыЗатрат,,,0
+721.6,Cheltuieli privind provizioanele aferente activelor imobilizate,"Расходы по оценочным резервам, относящиеся к долгосрочным активам",A,0,0,0,2,ЭлементыЗатрат,,,0
+721.7,Pierderi din deprecierea activelor imobilizate,Убытки от обесценения долгосрочных активов,A,0,0,0,2,ЭлементыЗатрат,,,0
+721.8,Alte cheltuieli cu active imobilizate,Прочие расходы по долгосрочным активам,A,0,0,0,2,ЭлементыЗатрат,,,0
+722,Cheltuieli financiare,Финансовые расходы,A,0,0,1,1,ЭлементыЗатрат,,,0
+722.1,Cheltuieli din diferente de curs valutar,Расходы по курсовым валютным разницам,A,0,0,0,2,ЭлементыЗатрат,,,0
+722.2,Cheltuieli din diferente de suma,Расходы по суммовым разницам,A,0,0,0,2,ЭлементыЗатрат,,,0
+722.3,Cheltuieli privind redeventele,Расходы по роялти,A,0,0,0,2,ЭлементыЗатрат,,,0
+722.4,Valoarea contabila si cheltuielile aferente activelor imobilizate si circulante transmise cu titlu gratuit,Балансовая стоимость и расходы по безвозмездно переданным долгосрочным и оборотным активам,A,0,0,0,2,ЭлементыЗатрат,,,0
+722.5,Cheltuieli aferente emisiunii si operatiunilor cu actiuni proprii,Расходы по выпуску и операциям с собственными акциями,A,0,0,0,2,ЭлементыЗатрат,,,0
+722.6,Alte cheltuieli financiare,Прочие финансовые расходы,A,0,0,0,2,ЭлементыЗатрат,,,0
+723,Cheltuieli exceptionale,Чрезвычайные расходы,A,0,0,1,1,ЭлементыЗатрат,,,0
+723.1,Cheltuieli privind calamitatile,Расходы от стихийных бедствий,A,0,0,0,2,ЭлементыЗатрат,,,0
+723.2,Cheltuieli privind alte evenimente exceptionale,Расходы от других чрезвычайных событий,A,0,0,0,2,ЭлементыЗатрат,,,0
+723.3,Alte cheltuieli exceptionale,Прочие чрезвычайные расходы,A,0,0,0,2,ЭлементыЗатрат,,,0
+731,Cheltuieli privind impozitul pe venit,Расходы по подоходному налогу,A,0,0,1,1,ЭлементыЗатрат,,,0
+731.1,Cheltuieli privind impozitul pe venit,Расходы по подоходному налогу,A,0,0,0,2,ЭлементыЗатрат,,,0
+731.2,Cheltuieli privind impozitul pe venitul din activitatea operationala,Расходы по налогу на доход от операционной деятельности,A,0,0,0,2,ЭлементыЗатрат,,,0
+731.3,Alte cheltuieli privind impozitul pe venit,Прочие расходы по подоходному налогу,A,0,0,0,2,ЭлементыЗатрат,,,0
+811,Activitati de baza,Основная деятельность,A,0,0,1,1,Подразделения,,,0
+811.1,Cheltuieli materiale directe,Прям матер з-ты,A,0,0,0,2,Подразделения,Универсальное,,0
+811.2,Cheltuieli directe prvind salariile,Прям з-ты на оплату труда,A,0,0,0,2,Подразделения,,,0
+811.3,Cotizatii fondul sociale,Очисл-я на с/страх и обес,A,0,0,0,2,Подразделения,,,0
+811.4,Cheltuieli indirecte de productie,Косвенные производственные затраты,A,0,0,0,2,Подразделения,,,0
+812,Activitati auxiliare,Вспомогательная деятельность,A,0,0,1,1,Подразделения,,,0
+812.1,Cheltuieli materiale directe,Прям матер з-ты,A,0,0,0,2,Подразделения,Универсальное,,0
+812.2,Cheltuieli directe prvind salariile,Прям з-ты на оплату труда,A,0,0,0,2,Подразделения,,,0
+812.3,Cotizatii fondul sociale,Очисл-я на с/страх и обес,A,0,0,0,2,Подразделения,,,0
+812.4,Cheltuieli indirecte de productie,Косвенные производственные затраты,A,0,0,1,2,Подразделения,,,0
+812.4.1,Uzura  OMVSD,Износ МБП,A,0,0,0,3,Подразделения,,,0
+812.4.2,Altele,Прочие,A,0,0,0,3,Подразделения,,,0
+821,Costuri indirecte de productie,Косвенные производственные затраты,A,0,0,1,1,Подразделения,,,0
+821.1,Uzura MF  cu destinatie de producere,Расходы на износ   ОС   производственного назначения,A,0,0,0,2,Подразделения,,,0
+821.2,Amortizarea activelor nemateriale cu destinatie de producere,Амортизация нематериальных активов произв назначения,A,0,0,0,2,Подразделения,,,0
+821.3,Intretinerea personalului de conducere si cu destinatie de producere,Содерж управл и обслуж персонала произв назначения,A,0,0,1,2,Подразделения,,,0
+821.3.1,Intretinerea personalului de conducere si cu destinatie de producere (salarii),Содерж упр и обсл перс произв назн-я (зарплата),A,0,0,0,3,Подразделения,,,0
+821.3.2,Intretinerea personalului de conducere si cu destinatie de producere (fondul social),Содерж упр и обсл перс произв назн-я (соцстрах),A,0,0,0,3,Подразделения,,,0
+821.4,Cheltuieli privind protectia muncii,Рды по охр тр и техбез,A,0,0,0,2,Подразделения,,,0
+821.5,Pierderi de la stopari de utilaj,Потери от простоев,A,0,0,0,2,Подразделения,,,0
+821.6,Cheltuieli privind intretinerea pazei si pompieri,Рды по содер охр и пож,A,0,0,0,2,Подразделения,,,0
+821.7,Cheltuieli privind deplasarile personalului de producere,Рды на коман произв перс,A,0,0,0,2,Подразделения,,,0
+821.8,Alte cheltuieli indirecte,Прочие косв произв затраты,A,0,0,1,2,Подразделения,,,0
+821.8.1,Uzura OMVSD,Износ МБП,A,0,0,0,3,Подразделения,,,0
+821.8.2,Altele,Прочие,A,0,0,0,3,Подразделения,,,0
+822,Costuri indirecte aferente contractelor de constructie,Косвенные затраты по договорам на строительство,A,0,0,0,1,ЭлементыЗатрат,,,0
+823,Costuri de regie aferente contractelor de constructie,Общие затраты по договорам на строительство,A,0,0,0,1,ЭлементыЗатрат,,,0
+824,Alte costuri repartizabile,Другие распределяемые затраты,A,0,0,0,1,ЭлементыЗатрат,,,0
+825,TVA a marfurilor vindute cu amanuntul,НДС в розничной стоимости товаров,P,0,0,0,1,Подотчетники,,,0
+831,Adaos comercial,ТОРГОВАЯ НАДБАВКА,P,0,0,0,1,Подотчетники,Номенклатура,СтавкиНДС,0
+832,Incasari din vinzarea bunurilor in numerar,Выручка от продажи ценностей за наличный расчет,A,0,0,0,1,Подотчетники,,,0
+833,Returnarea si reducerea preturilor la bunurile vindute,Возврат и снижение цен проданных ценностей,A,0,0,0,1,Номенклатура,,,0
+834,Costuri aferente bunurilor transmise spre prelucrare tertilor,"Затраты по ценностям, переданным на переработку сторонним лицам",A,0,0,0,1,ЭлементыЗатрат,,,0
+835,Productii si unitati de deservire,Обслуживающие производства и хозяйства,A,0,0,0,1,Номенклатура,,,0
+836,Costuri refacturate,Рефактурированные затраты,A,0,0,0,1,Номенклатура,,,0
+837,,Транспортно экспедиционые услуги,A,0,0,1,1,,,,0
+837.1,,Прямые автотранспортные  услуги,A,0,0,0,2,ЭлементыЗатрат,,,0
+837.2,,Прямые автотранспортные  услуги по договорам,A,0,0,0,2,ЭлементыЗатрат,Договора,,0
+852,,Незавершенное производство управленческий,A,0,0,0,1,Номенклатура,,,0
+911,"Imobilizari corporale primite in leasing (arenda, locatiune) operational","Долгосрочные материальные активы, полученные в операционный лизинг (аренду, имущественный найм)",AP,0,1,0,1,ОсновныеСредства,,,1
+912,Bunuri primite pentru montare,"Ценности, полученные для монтажа",AP,0,1,0,1,ОсновныеСредства,,,1
+913,Imobilizari corporale transmise in leasing financiar,"Долгосрочные материальные активы, переданные в финансовый лизинг",AP,0,0,0,1,,,,0
+914,Bunuri primite in custodie,"Ценности, полученные на ответственное хранение",A,0,1,0,1,Номенклатура,Подотчетники,Контрагенты,1
+915,Bunuri primite spre prelucrare sau reparare,"Ценности, полученные для переработки или ремонта",AP,0,1,0,1,Материалы,Подотчетники,,1
+916,Bunuri primite in baza contractelor de comision,"Ценности, полученные по договорам комиссии",A,0,1,0,1,Номенклатура,Подотчетники,Контрагенты,1
+917,Bunuri obtinute din materialele prelucrate ale tertilor,"Ценности, полученные из переработанных материалов сторонних лиц",AP,0,0,0,1,,,,0
+918,Formulare cu regim special,Бланки строгой отчетности,A,0,1,0,1,БланкиСтрОтч,,,1
+919,Creante compromise decontate,Списанная безнадежная дебиторская задолженность,AP,0,0,0,1,,,,1
+920,Creante contingente,Условная дебиторская задолженность,AP,0,0,0,1,,,,0
+921,Datorii contingente,Условные обязательства,AP,0,0,0,1,,,,0
+922,Garantii acordate,Предоставленные гарантии,A,0,0,0,1,Контрагенты,Договора,,1
+923,Garantii primite,Полученные гарантии,P,0,0,0,1,Контрагенты,Договора,,1
+924,Pierderi fiscale,Налоговые убытки,AP,0,0,0,1,,,,1
+925,Facilitati fiscale,Налоговые льготы,AP,0,0,0,1,,,,0
+926,,"Ценности, переданные на ответственное хранение",AP,0,0,1,1,Номенклатура,Контрагенты,,0
+926.1,,"Ценности, переданные на ответственное хранение",AP,0,0,0,2,Номенклатура,Контрагенты,,0
+944,Uzura fondului de locuinte,Износ жилищного фонда,AP,0,0,0,1,,,,1
+952,Premii si cupe sportive transferabile,Карточки принятые к реализации,A,0,1,0,1,Номенклатура,Подотчетники,Контрагенты,1
+960,Impozitul pe venit (retinut),Подоходный налог (удержания),P,0,0,0,1,Налоги,Контрагенты,,1
+961,Foile medicale ale angajatilor,Больничные по сотрудникам (CNAS),A,0,0,0,1,Сотрудники,,,1

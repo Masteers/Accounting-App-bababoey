@@ -1,0 +1,22 @@
+# migrations
+
+Scripturi SQL aplicate în ordinea numelui de `CE.Infrastructure.Db.MigrationRunner` la pornirea aplicației (și în teste).
+Fiecare script rulează într-o tranzacție proprie; id-ul și suma de control SHA-256 se salvează în `core.schema_migration`.
+
+**Regulă:** un script deja aplicat nu se modifică (runner-ul refuză pornirea dacă suma de control diferă) — orice schimbare se face într-un script nou `NNNN_descriere.sql`.
+
+| Script | Conținut |
+|---|---|
+| `0001_core.sql` | Schemele `core` și `audit`: valute și cursuri, utilizatori/roluri, firme, acces utilizator–firmă, setări periodice, perioade contabile (+ `core.is_period_closed`, `core.closed_through`), numerotare (`core.next_number`), `audit.log` append-only (trigger-e care interzic UPDATE/DELETE/TRUNCATE) |
+| `0002_accounting.sql` | Schemele `acc`, `ref`, `doc`: tipuri de subconto, șablonul planului de conturi, planul firmei, obiecte analitice, documente, rânduri ale operației manuale, înregistrări, rulaje lunare (`acc.apply_document_turnover`), trigger-ele de protecție |
+| `0003_chart_template_rm.sql` | **Generat** de `scripts/gen_chart_seed.py`: cele 536 de conturi ale planului RM din configurația 1C + `acc.copy_chart_template(company)` |
+| `0004_chart_names_ro.sql` | **Generat** de `scripts/diacritics_ro.py`: diacriticele în denumirile conturilor (șablon + planurile firmelor, doar denumirile neschimbate de utilizator) |
+| `0005_catalogs.sql` | Atributele nomenclatoarelor: `ref.counterparty`, `ref.contract`, `ref.bank_account`, `ref.employee`, `ref.item`, `ref.vat_rate`; tipul „unit” |
+| `0006_import.sql` | `external_ref` / `source_type` pentru legătura cu sursa importului (reimport fără dubluri, reconciliere) |
+| `0007_bank_cash.sql` | Extras bancar (`doc.bank_statement`, `doc.bank_statement_line`), dispoziții de casă (`doc.cash_order`), ordin de plată (`doc.payment_order`) + trigger-e de protecție |
+| `0008_stock.sql` | Documente de stoc (`doc.stock_doc`, `doc.stock_doc_line`), granița secvenței (`doc.stock_sequence`) |
+| `0009_vat.sql` | Seria/nr. facturii fiscale (`doc.stock_doc.fiscal_invoice_no`), rânduri scutite de TVA (`vat_exempt`) |
+| `0010_fixed_assets.sql` | Fișa mijlocului fix (`ref.fixed_asset`) și rândurile documentelor de mijloace fixe (`doc.asset_line`) |
+| `0011_payroll.sql` | Parametrii de salarizare periodici, scutirile angajatului, documentele de calcul și plată a salariului |
+| `0012_closing.sql` | Documentele de închidere (`doc.closing_header`), structura rapoartelor financiare (`acc.report_line`) |
+| `0013_import_other_kind.sql` | Tipul de subconto „Alte obiecte analitice (import 1C)” pentru nomenclatoarele vechi fără corespondent |

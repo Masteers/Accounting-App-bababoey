@@ -1,0 +1,11 @@
+# Date reale ale clienților — confidențiale
+research/companies/
+.venv/
+__pycache__/
+bin/
+obj/
+*.user
+config/appsettings.Development.json
+frontend/CE.Desktop/appsettings.json
+TestResults/
+dist/

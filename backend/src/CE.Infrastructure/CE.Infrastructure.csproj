@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\CE.Application\CE.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Npgsql" Version="11.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\migrations\*.sql" LogicalName="migrations.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Import\OneC77Documents.json" LogicalName="OneC77Documents.json" />
+  </ItemGroup>
+</Project>
