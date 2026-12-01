@@ -15,7 +15,7 @@ namespace CE.Desktop.Views;
 /// <summary>Formular comun pentru recepție, factură, transfer, casare și inventariere (câmpurile depind de tip).</summary>
 public sealed class StockDocView : DocFormBase
 {
-    public sealed record LineRow(int No, string Item, string? Account, string Qty, string Book, string Price, string Amount, string Rate, string Vat, string Total);
+    public sealed record LineRow(int No, string Item, string Unit, string? Account, string Qty, string Book, string Price, string Amount, string Rate, string Vat, string Total);
 
     private StockDocument _doc;
     private readonly string _type;
@@ -29,7 +29,7 @@ public sealed class StockDocView : DocFormBase
     private readonly CheckBox _withVat = new() { Content = "Prețurile includ TVA" };
     private readonly TextBox _fiscalNo = new() { Width = 160, Watermark = "ex. EAA1234567" };
     private readonly CheckBox _exempt = new() { Content = "Scutit de TVA" };
-    private readonly Grid _head;
+    private readonly Grid _head;   // două coloane
 
     private readonly DataGrid _grid = new() { AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single, CanUserSortColumns = false, MinHeight = 140 };
     private ComboBox _item = new(), _account = new(), _revenue = new(), _cost = new();
@@ -43,27 +43,37 @@ public sealed class StockDocView : DocFormBase
 
     private bool Is(params string[] t) => t.Contains(_type);
 
-    public StockDocView(Workspace ws, StockDocument doc) : base(ws, doc.Header.DocDate, postable: true, printable: doc.Header.DocType == DocumentTypes.SalesInvoice)
+    public StockDocView(Workspace ws, StockDocument doc) : base(ws, doc.Header.DocDate, postable: true, printable: true)
     {
         _doc = doc;
         _type = doc.Header.DocType;
+        // antet pe două coloane, ca în formularele de document 1C: părțile și conturile în stânga, gestiunea și actele în dreapta
         var f = new FormBuilder();
+        var g = new FormBuilder();
         if (Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice))
         {
             f.Row(Is(DocumentTypes.GoodsReceipt) ? "Furnizor:" : "Cumpărător:", _partner).Row("Contract:", _contract);
             f.Row("Cont de decontări:", _settle).Row("Cont TVA:", _vatAcc);
         }
-        f.Row(Is(DocumentTypes.GoodsReceipt) ? "Gestiunea (primitor):" : "Gestiunea:", _wh);
+        else f.Row(Is(DocumentTypes.GoodsReceipt) ? "Gestiunea (primitor):" : "Gestiunea:", _wh);
+        if (Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice))
+            g.Row(Is(DocumentTypes.GoodsReceipt) ? "Gestiunea (primitor):" : "Gestiunea:", _wh);
         if (Is(DocumentTypes.StockTransfer)) f.Row("Gestiunea de destinație:", _whTo);
-        if (Is(DocumentTypes.StockWriteOff)) f.Row("Contul de cheltuieli:", _corr);
-        if (Is(DocumentTypes.InventoryCount)) f.Row("Cont venituri din plusuri:", _corr).Row("Cont cheltuieli din lipsuri:", _shortage);
+        if (Is(DocumentTypes.StockWriteOff)) g.Row("Contul de cheltuieli:", _corr);
+        if (Is(DocumentTypes.InventoryCount)) g.Row("Cont venituri din plusuri:", _corr).Row("Cont cheltuieli din lipsuri:", _shortage);
         if (Is(DocumentTypes.GoodsReceipt))
-            f.Row("Factura furnizorului:", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _partnerNo, L("din"), _partnerDate } });
-        if (Is(DocumentTypes.SalesInvoice)) f.Row("Factura fiscală (seria, nr.):", _fiscalNo);
-        if (Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice)) f.Row("", _withVat);
-        _head = f.Build();
+            g.Row("Factura furnizorului:", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _partnerNo, L("din"), _partnerDate } });
+        if (Is(DocumentTypes.SalesInvoice)) g.Row("Factura fiscală (seria, nr.):", _fiscalNo);
+        if (Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice)) g.Row("Valuta:", new TextBlock { Text = "MDL (moneda națională)", VerticalAlignment = VerticalAlignment.Center }).Row("", _withVat);
+        var twoCols = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        var left = f.Build();
+        var right = g.Build();
+        Grid.SetColumn(right, 1);
+        twoCols.Children.Add(left);
+        twoCols.Children.Add(right);
+        _head = twoCols;
 
-        var cols = new List<(string, string, double, bool)> { ("Nr", "No", 36, true), ("Articol", "Item", 0, false), ("Cont", "Account", 70, false), ("Cantitatea", "Qty", 90, true) };
+        var cols = new List<(string, string, double, bool)> { ("Nr", "No", 36, true), ("Articol", "Item", 0, false), ("UM", "Unit", 45, false), ("Cont", "Account", 70, false), ("Cantitatea", "Qty", 90, true) };
         if (Is(DocumentTypes.InventoryCount)) cols.Add(("Scriptic", "Book", 90, true));
         if (!Is(DocumentTypes.StockTransfer, DocumentTypes.StockWriteOff)) cols.AddRange([("Prețul", "Price", 95, true), ("Suma", "Amount", 105, true)]);
         if (Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice)) cols.AddRange([("TVA %", "Rate", 55, true), ("TVA", "Vat", 90, true), ("Total", "Total", 105, true)]);
@@ -106,11 +116,18 @@ public sealed class StockDocView : DocFormBase
     protected override DocumentHeader Header => _doc.Header;
     protected override string TypeTitle => DocumentTypes.NameOf(_type);
 
-    private void Swap(Panel parent, ref ComboBox field, ComboBox box)
+    private void Swap(Panel _, ref ComboBox field, ComboBox box)
     {
+        if (field.Parent is not Panel parent) { field = box; return; }
         var i = parent.Children.IndexOf(field);
         if (i < 0) { field = box; return; }
-        box.Margin = field.Margin;
+        box.Margin = new Thickness(field.Margin.Left, field.Margin.Top, 12, field.Margin.Bottom);
+        if (_head.Children.Count == 2)   // antetul pe două coloane: câmpul ocupă lățimea coloanei, fără să intre în cealaltă
+        {
+            box.MaxWidth = box.Width;
+            box.Width = double.NaN;
+            box.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
         Grid.SetRow(box, Grid.GetRow(field)); Grid.SetColumn(box, Grid.GetColumn(field));
         parent.Children[i] = box;
         field = box;
@@ -243,7 +260,7 @@ public sealed class StockDocView : DocFormBase
     {
         Recalc();
         var n = 0;
-        _grid.ItemsSource = _doc.Lines.Select(l => new LineRow(++n, ItemName(l.ItemId), Code(l.AccountId), Fmt.Qty(l.Quantity), Fmt.Qty(l.QuantityBook),
+        _grid.ItemsSource = _doc.Lines.Select(l => new LineRow(++n, ItemName(l.ItemId), l.ItemId is { } uid && _items.TryGetValue(uid, out var ui) ? ui["unit"] as string ?? "" : "", Code(l.AccountId), Fmt.Qty(l.Quantity), Fmt.Qty(l.QuantityBook),
             l.Price == 0 ? "" : l.Price.ToString("#,##0.00####", System.Globalization.CultureInfo.GetCultureInfo("ro-RO")),
             Fmt.Money(l.Amount), l.VatExempt ? "scutit" : l.VatRate == 0 ? "" : l.VatRate.ToString("0.##"), Fmt.Money(l.VatAmount), Fmt.Money(l.Amount + l.VatAmount))).ToList();
         _grid.SelectedIndex = _doc.Lines.Count == 0 ? -1 : Math.Clamp(select, 0, _doc.Lines.Count - 1);
@@ -383,7 +400,7 @@ public sealed class StockDocView : DocFormBase
     protected override async Task PrintAsync()
     {
         if ((Header.IsNew || IsDirty) && !await SaveAsync(IsPosted)) return;
-        await Print.SalesInvoiceAsync(Ws, _doc, _items);
+        Ws.Host.Open(new PrintPreviewView(await Print.StockDocAsync(Ws, _doc, _items)));
     }
 }
 
@@ -394,8 +411,14 @@ public sealed class StockBalanceView : ReportViewBase<StockBalanceView.Row>
 
     private ComboBox _account = new(), _wh = new();
 
-    public StockBalanceView(Workspace ws) : base(ws, null, null)
+    private readonly Guid? _initWh, _onlyItem;
+    private readonly string _initAccount;
+
+    /// <param name="warehouse">gestiunea preselectată (butonul „Solduri” din nomenclatorul gestionarilor)</param>
+    /// <param name="item">doar acest articol (butonul „Solduri” din nomenclatorul mărfurilor)</param>
+    public StockBalanceView(Workspace ws, Guid? warehouse = null, Guid? item = null, string account = "217") : base(ws, null, null)
     {
+        _initWh = warehouse; _onlyItem = item; _initAccount = account;
         Title = $"Situația stocurilor — {ws.Services.Session.CompanyName}";
         From.IsVisible = false;
         Toolbar.Children[0] = Label("La data:");
@@ -422,15 +445,17 @@ public sealed class StockBalanceView : ReportViewBase<StockBalanceView.Row>
         static bool Stock(Account a) => a.IsQuantity && a.Subconto.Any(k => k is "item" or "material");
         var acc = Pickers.AccountBox(all.Where(a => Stock(a) || (a.IsGroup && all.Any(c => c.Code.StartsWith(a.Code + ".") && Stock(c)))), false, 260);
         Toolbar.Children[1] = _account = acc;
-        acc.SelectAccount(all.FirstOrDefault(a => a.Code == "217")?.Id);
+        acc.SelectAccount(all.FirstOrDefault(a => a.Code == _initAccount)?.Id);
         Toolbar.Children[3] = _wh = AccountFilters.AnalyticBox(await Ws.AnalyticsAsync("accountable"), 220);
+        if (_initWh is { } w) _wh.SelectAnalytic(w);
         await ReloadAsync();
     });
 
     protected override async Task<IReadOnlyList<Row>> GenerateAsync()
     {
         if (_account.SelectedAccount() is not { } acc) return [];
-        var rows = await Ws.Services.Stock.StockBalanceAsync(Ws.Services.Session.RequireCompany(), acc.Id, ToDate, _wh.AnalyticId());
+        var rows = (await Ws.Services.Stock.StockBalanceAsync(Ws.Services.Session.RequireCompany(), acc.Id, ToDate, _wh.AnalyticId()))
+            .Where(r => _onlyItem is null || r.ItemId == _onlyItem).ToList();
         ReportFooter = $"La {Fmt.Date(ToDate)}: {rows.Count} poziții";
         var list = rows.Select(r => new Row(r.AccountId, r.ItemId, r.WarehouseId, r.Account, r.Warehouse, r.Item, Fmt.Qty(r.Quantity),
             r.AveragePrice.ToString("#,##0.00##", System.Globalization.CultureInfo.GetCultureInfo("ro-RO")), Fmt.MoneyZero(r.Amount), false)).ToList();

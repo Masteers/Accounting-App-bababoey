@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using CE.Application;
+using CE.Desktop.Mdi;
 using CE.Desktop.Ui;
 using CE.Platform.Accounting;
 using CE.Platform.Documents;
@@ -36,7 +37,8 @@ public abstract class ReportViewBase<T> : ListViewBase<T> where T : class
         b.Click += async (_, _) => await RunAsync(ReloadAsync);
         Toolbar.Children.Add(b);
         Toolbar.Children.Add(FormBuilder.ToolButton("📋 Copiază", "Copiază tabelul în clipboard (pentru Excel)", () => _ = RunAsync(CopyAsync)));
-        Toolbar.Children.Add(FormBuilder.ToolButton("🖨 Tipărește", "Deschide raportul pentru tipărire / PDF", () => _ = RunAsync(PrintAsync)));
+        Toolbar.Children.Add(FormBuilder.ToolButton("🖨 Tipărește", "Forma de tipar a raportului (tipărire / PDF)", () => _ = ExecuteAsync(Cmd.Print)));
+        AddExportAndColumns();
     }
 
     protected static TextBlock Label(string t) => new() { Text = t, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
@@ -56,20 +58,8 @@ public abstract class ReportViewBase<T> : ListViewBase<T> where T : class
     protected string ReportFooter { get; set; } = "";
     protected override string FooterText(IReadOnlyList<T> items) => ReportFooter;
 
-    protected virtual Task PrintAsync()
-    {
-        if (Grid.ItemsSource is not IEnumerable<T> rows) return Task.CompletedTask;
-        var cols = Grid.Columns.OfType<DataGridTextColumn>().ToList();
-        var props = cols.Select(c => typeof(T).GetProperty(((Avalonia.Data.Binding)c.Binding!).Path)).ToList();
-        var list = rows.ToList();
-        var totalProp = typeof(T).GetProperty("IsTotal");
-        Print.Table(Title, $"{Ws.Services.Session.CompanyName}, perioada {Fmt.Date(FromDate)} – {Fmt.Date(ToDate)}",
-            cols.Select(c => c.Header?.ToString() ?? "").ToList(),
-            list.Select(r => (IReadOnlyList<string?>)props.Select(p => p?.GetValue(r)?.ToString()).ToList()),
-            cols.Select(c => c.CellStyleClasses.Contains("num")).ToList(),
-            i => totalProp?.GetValue(list[i]) is true);
-        return Task.CompletedTask;
-    }
+    protected override string? PrintSubtitle => $"{Ws.Services.Session.CompanyName}, perioada {Fmt.Date(FromDate)} – {Fmt.Date(ToDate)}";
+    protected override bool SupportsAdd => false;
 
     /// <summary>Copiază rândurile ca text separat prin tab (se lipește direct în Excel/LibreOffice).</summary>
     private async Task CopyAsync()

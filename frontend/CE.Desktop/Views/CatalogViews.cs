@@ -39,8 +39,17 @@ public sealed class CatalogListView : ListViewBase<CatalogListView.Row>
         AddStandardButtons(CanEdit);
         Toolbar.Children.Add(_search);
         Toolbar.Children.Add(_showDeleted);
+        SearchBox = _search;
+        BottomBar(kind);
         _search.TextChanged += async (_, _) => await RunAsync(ReloadAsync);
         _showDeleted.IsCheckedChanged += async (_, _) => await RunAsync(ReloadAsync);
+        // prima coloană: pictograma elementului (ca în nomenclatoarele 1C); marcat pentru ștergere = cruce roșie
+        Grid.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = "", Width = new DataGridLength(24), CanUserSort = false,
+            CellTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Row>((r, _) => r is null ? null
+                : new Border { Padding = new Thickness(2, 0), Child = Icons.Get(r.Item.Base.IsMarkedDeleted ? "delete" : "element") }),
+        });
         Grid.Columns.Add(Col("Cod", nameof(Row.Code), 80));
         Grid.Columns.Add(Col("Denumire", nameof(Row.Name), 0, minWidth: 200));
         _listFields = _def.Fields.Where(f => f.InList).Take(5).ToList();
@@ -51,6 +60,52 @@ public sealed class CatalogListView : ListViewBase<CatalogListView.Row>
 
     public override Size DefaultSize => new(Math.Min(1150, 520 + 140 * _listFields.Count), 480);
     protected override bool CanEdit => _ws.Services.Session.Can(Permissions.EditAnalytics);
+    protected override bool SupportsCopy => true;
+    protected override string? PrintSubtitle => _ws.Services.Session.CompanyName;
+
+    /// <summary>Butoanele de jos ale formei de listă (ca „Остатки / Закрыть” din 1C): soldurile elementului selectat și închiderea.</summary>
+    private void BottomBar(string kind)
+    {
+        var buttons = new List<Button>();
+        if (kind is "accountable" or "item" or "material")
+        {
+            var bal = new Button { Content = "Solduri" };
+            ToolTip.SetTip(bal, kind == "accountable" ? "Stocurile gestiunii selectate" : "Soldul articolului selectat pe gestiuni");
+            bal.Click += (_, _) => _ = RunAsync(BalancesAsync);
+            buttons.Add(bal);
+        }
+        else if (kind == "counterparty")
+        {
+            var act = new Button { Content = "Act de verificare" };
+            act.Click += (_, _) => { if (Selected is { } r) _ws.Host.Open(new ReconciliationActView(_ws, r.Id)); };
+            buttons.Add(act);
+        }
+        var close = new Button { Content = "Închide" };
+        close.Click += (_, _) => Close();
+        buttons.Add(close);
+        SetBottom(FormBuilder.Buttons([.. buttons]));
+    }
+
+    private async Task BalancesAsync()
+    {
+        if (!_ws.Services.Session.Can(Permissions.ViewReports)) { await Dialogs.InfoAsync(OwnerWindow, "Nu aveți dreptul de a vedea rapoartele."); return; }
+        if (Selected is not { } r) { await Dialogs.InfoAsync(OwnerWindow, "Selectați un element din listă."); return; }
+        _ws.Host.Open(_def.Kind == "accountable"
+            ? new StockBalanceView(_ws, warehouse: r.Id)
+            : new StockBalanceView(_ws, item: r.Id, account: _def.Kind == "material" ? "211" : "217"));
+    }
+
+    /// <summary>Copiere (F9): element nou cu aceleași atribute; codul se atribuie la salvare.</summary>
+    protected override Task CopyAsync(Row r)
+    {
+        var copy = new CatalogItem
+        {
+            Base = new AnalyticItem { KindCode = _def.Kind, Name = r.Item.Base.Name },
+            Values = new Dictionary<string, object?>(r.Item.Values),
+        };
+        _ws.Host.Open(new CatalogFormView(_ws, _def, copy));
+        return Task.CompletedTask;
+    }
     protected override Func<Row, object>? KeyOf => r => r.Id;
     protected override string? RowClass(Row r) => r.Item.Base.IsMarkedDeleted ? "deleted" : null;
 

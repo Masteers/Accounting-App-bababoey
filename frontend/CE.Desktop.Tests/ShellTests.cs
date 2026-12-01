@@ -178,8 +178,19 @@ public class ShellTests
         main.Close();
     }
 
+    /// <summary>Textul vizibil al unui buton (simplu sau pictogramă + text).</summary>
+    private static string Label(Button b) => b.Content switch
+    {
+        string s => s,
+        StackPanel p => string.Join(" ", p.Children.OfType<TextBlock>().Select(t => t.Text)),
+        _ => "",
+    };
+
+    private static bool HasButton(Control root, string text) =>
+        root.GetVisualDescendants().OfType<Button>().Any(b => Label(b) == text || Label(b) == CE.Desktop.Ui.Icons.Split(text).Text);
+
     private static void Click(Control root, string text) =>
-        root.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == text)
+        root.GetVisualDescendants().OfType<Button>().First(b => Label(b) == text || Label(b) == CE.Desktop.Ui.Icons.Split(text).Text)
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
@@ -287,6 +298,22 @@ public class ShellTests
         main.Host.Active!.ToggleMaximize();
         await WaitUntil(() => rv.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Total: 1 200,00") == true));
         Snap(main, "18_receptie.png");
+        Click(rv, "Tipărește");   // salvează documentul nou, apoi deschide forma de tipar
+        await WaitUntil(() => main.Host.Windows.Any(w => w.View is PrintPreviewView));
+        var rp = (PrintPreviewView)main.Host.Windows.First(w => w.View is PrintPreviewView).View;
+        var rhtml = rp.Document.ToHtmlBody();
+        Assert.Contains("FACTURĂ DE ACHIZIȚIE (RECEPȚIA MĂRFURILOR) nr. 000001", rhtml);
+        Assert.Contains("Furnizor test", rhtml);
+        Assert.Contains("AA 123", rhtml);
+        Assert.Contains("1 200,00", rhtml);
+        main.Host.Active!.ToggleMaximize();
+        await Task.Delay(200);
+        Snap(main, "33_receptie_forma_de_tipar.png");
+        PrintPreviewView.SuppressPicker = true;
+        Click(rp, "Salvează PDF…");
+        await WaitUntil(() => PrintPreviewView.LastPdf is { } pdf && File.Exists(pdf));
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(PrintPreviewView.LastPdf!)[..4]));
+        await rp.Frame!.CloseAsync();
         Click(rv, "OK");
         await WaitUntil(() => main.Host.Windows.Count == 0);
 
@@ -303,10 +330,14 @@ public class ShellTests
         await WaitUntil(() => iv.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "✔ Contabilizat"));
         Snap(main, "19_factura.png");
         Click(iv, "Tipărește");
+        await WaitUntil(() => main.Host.Windows.Any(w => w.View is PrintPreviewView));
+        var ip = (PrintPreviewView)main.Host.Windows.First(w => w.View is PrintPreviewView).View;
+        Click(ip, "Tipărește");   // forma HTML pentru imprimantă
         await WaitUntil(() => CE.Desktop.Ui.Print.LastFile is { } f && File.ReadAllText(f).Contains("FACTURĂ"));
         var html = File.ReadAllText(CE.Desktop.Ui.Print.LastFile!);
         Assert.Contains("Șapte sute douăzeci de lei 00 bani", html);
         Assert.Contains("Marfa test", html);
+        await ip.Frame!.CloseAsync();
         await iv.Frame!.CloseAsync();
 
         var sb = new StockBalanceView(main.Workspace);
@@ -322,7 +353,7 @@ public class ShellTests
         var inv = new StockDocView(main.Workspace, new CE.Platform.Documents.StockDocument { Header = H("inventory_count"), WarehouseId = wh.Id });
         main.Host.Open(inv);
         main.Host.Active!.ToggleMaximize();
-        await WaitUntil(() => inv.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "⇩ Completează din sold") && inv.Title.Contains("Inventarierea"));
+        await WaitUntil(() => inv.GetVisualDescendants().OfType<Button>().Any(b => HasButton(inv, "⇩ Completează din sold")) && inv.Title.Contains("Inventarierea"));
         await Task.Delay(300);
         Click(inv, "⇩ Completează din sold");
         await WaitUntil(() => inv.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource is IEnumerable<StockDocView.LineRow> r && r.Any(x => x.Item == "Marfa test" && x.Book == "6"));
@@ -408,7 +439,7 @@ public class ShellTests
         var dv = (AssetDocView)DocumentForms.New(main.Workspace, "depreciation");
         main.Host.Open(dv);
         main.Host.Active!.ToggleMaximize();
-        await WaitUntil(() => dv.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "⚙ Calculează") && dv.Title.Contains("amortizării"));
+        await WaitUntil(() => dv.GetVisualDescendants().OfType<Button>().Any(b => HasButton(dv, "⚙ Calculează")) && dv.Title.Contains("amortizării"));
         await Task.Delay(300);
         Click(dv, "⚙ Calculează");
         await WaitUntil(() => dv.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Total: 400,00"));   // 24000 × 20% / 12
@@ -459,7 +490,7 @@ public class ShellTests
         var dv = (PayrollDocView)DocumentForms.New(main.Workspace, "payroll");
         main.Host.Open(dv);
         main.Host.Active!.ToggleMaximize();
-        await WaitUntil(() => dv.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "⚙ Completează") && dv.Title.Contains("salariului"));
+        await WaitUntil(() => dv.GetVisualDescendants().OfType<Button>().Any(b => HasButton(dv, "⚙ Completează")) && dv.Title.Contains("salariului"));
         await Task.Delay(300);
         Click(dv, "⚙ Completează");
         await WaitUntil(() => dv.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource is IEnumerable<PayrollDocView.LineRow> r && r.Count() == 2);
@@ -637,5 +668,185 @@ public class ShellTests
         main.Close();
         await services.DisposeAsync();
         _ = admin;
+    }
+
+    [AvaloniaFact]
+    public async Task Classic_1C_interface_catalog_balances_journals_copy_and_print()
+    {
+        CE.Desktop.Ui.Print.SuppressOpen = true;
+        PrintPreviewView.SuppressPicker = true;
+        var services = await NewServicesAsync();
+        await services.Users.CreateInitialAdministratorAsync("admin", "Administrator test", "parola123");
+        services.Session.SignIn((await services.Users.AuthenticateAsync("admin", "parola123"))!);
+        var co = await services.Companies.SaveAsync(new Company { Name = "Firmă Test SRL", FiscalCode = "1000000000001", IsVatPayer = true, VatCode = "1234567" });
+        services.Session.SelectCompany(co.Id, co.Name);
+        services.Session.SetWorkingDate(new DateOnly(2026, 4, 15));
+        var acc = (await services.Chart.ListAsync(co.Id)).ToDictionary(a => a.Code);
+
+        // date de test (nu provin din bazele 1C)
+        var wh = new CE.Platform.Catalogs.CatalogItem { Base = new CE.Platform.Accounting.AnalyticItem { KindCode = "accountable", Name = "Depozit central (test)" } };
+        wh["responsible"] = "Gestionar Test"; wh["place_kind"] = "warehouse";
+        wh = await services.Catalogs.SaveAsync(co.Id, "accountable", wh);
+        var shop = new CE.Platform.Catalogs.CatalogItem { Base = new CE.Platform.Accounting.AnalyticItem { KindCode = "accountable", Name = "Magazin (test)" } };
+        shop["place_kind"] = "shop";
+        await services.Catalogs.SaveAsync(co.Id, "accountable", shop);
+        var item = new CE.Platform.Catalogs.CatalogItem { Base = new CE.Platform.Accounting.AnalyticItem { KindCode = "item", Name = "Marfa A (test)" } };
+        item["item_kind"] = "goods"; item["unit"] = "buc"; item["vat_rate"] = 20m;
+        item = await services.Catalogs.SaveAsync(co.Id, "item", item);
+        var sup = await services.Analytics.SaveAsync(co.Id, new CE.Platform.Accounting.AnalyticItem { KindCode = "counterparty", Name = "Furnizor test" });
+        await services.Stock.SaveAsync(new CE.Platform.Documents.StockDocument
+        {
+            Header = new() { CompanyId = co.Id, DocType = "goods_receipt", DocDate = new DateOnly(2026, 4, 10), Comment = "Recepție de test" },
+            CounterpartyId = sup.Id, WarehouseId = wh.Base.Id, SettlementAccountId = acc["521.1"].Id, VatAccountId = acc["534.4"].Id,
+            Lines = [new CE.Platform.Documents.StockLine { ItemId = item.Base.Id, AccountId = acc["217.1"].Id, Quantity = 12, Price = 25, VatRate = 20 }],
+        }, post: true);
+
+        var bankItem = await services.Analytics.SaveAsync(co.Id, new CE.Platform.Accounting.AnalyticItem { KindCode = "bank_account", Name = "Cont curent (test)" });
+        var cli = await services.Analytics.SaveAsync(co.Id, new CE.Platform.Accounting.AnalyticItem { KindCode = "counterparty", Name = "Client test" });
+        await services.BankCash.SaveBankStatementAsync(new CE.Platform.Documents.BankStatement
+        {
+            Header = new() { CompanyId = co.Id, DocDate = new DateOnly(2026, 4, 11) }, BankAccountId = acc["242.1"].Id, BankItemId = bankItem.Id,
+            Lines =
+            [
+                new CE.Platform.Documents.BankLine { Direction = 1, CorrAccountId = acc["221.1"].Id, Subconto = [cli.Id, null, null], Amount = 900 },
+                new CE.Platform.Documents.BankLine { Direction = -1, CorrAccountId = acc["521.1"].Id, Subconto = [sup.Id, null, null], Amount = 360 },
+            ],
+        }, post: true);
+        await services.BankCash.SaveCashOrderAsync(new CE.Platform.Documents.CashOrder
+        {
+            Header = new() { CompanyId = co.Id, DocType = "cash_receipt", DocDate = new DateOnly(2026, 4, 12) }, CashAccountId = acc["241.1"].Id,
+            CorrAccountId = acc["242.1"].Id, Subconto = [bankItem.Id, null, null], Amount = 200, Person = "Casier test", Basis = "numerar din bancă",
+        }, post: true);
+
+        var main = new MainWindow(services) { Width = 1280, Height = 800 };
+        main.Show();
+        await WaitUntil(() => main.Workspace.SubcontoKinds.Count > 0);
+
+        // meniul principal în ordinea 1C 7.7
+        var menu = main.GetVisualDescendants().OfType<Menu>().First();
+        var heads = menu.Items.OfType<MenuItem>().Select(m => ((string)m.Header!).Replace("_", "")).ToList();
+        Assert.Equal(["Fișier", "Acțiuni", "Operațiuni", "Nomenclatoare", "Documente", "Jurnale", "Rapoarte", "Service", "Ferestre", "Ajutor"], heads);
+
+        // nomenclatorul gestiunilor (modelul „Справочник: Склады”) + butonul „Solduri”
+        var list = new CatalogListView(main.Workspace, "accountable");
+        main.Host.Open(list);
+        await WaitUntil(() => list.GetVisualDescendants().OfType<DataGrid>().Any());
+        var grid = list.GetVisualDescendants().OfType<DataGrid>().First();
+        await WaitUntil(() => grid.ItemsSource is IEnumerable<CatalogListView.Row> r && r.Count() == 2);
+        Assert.Equal(["Cod", "Denumire", "Persoana responsabilă (gestionar)", "Tipul gestiunii"], grid.Columns.Select(c => c.Header?.ToString()).Where(h => h is { Length: > 0 }).ToList());
+        var depot = ((IEnumerable<CatalogListView.Row>)grid.ItemsSource!).First(r => r.Name.StartsWith("Depozit"));
+        Assert.Equal(("Gestionar Test", "Depozit"), (depot.C0, depot.C1));
+        grid.SelectedItem = depot;
+        await Task.Delay(200);
+        Snap(main, "34_nomenclator_gestiuni.png");
+        Click(list, "Solduri");
+        await WaitUntil(() => main.Host.Windows.Any(w => w.View is StockBalanceView));
+        var bal = (StockBalanceView)main.Host.Windows.First(w => w.View is StockBalanceView).View;
+        await WaitUntil(() => bal.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<StockBalanceView.Row> r && r.Count() == 2);
+        var br = ((IEnumerable<StockBalanceView.Row>)bal.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource!).First();
+        Assert.Equal(("Depozit central (test)", "12", "300,00"), (br.Warehouse, br.Qty, br.Amount));
+        await bal.Frame!.CloseAsync();
+
+        // „Acțiuni → Tipărește” pe lista activă: forma de tipar + PDF
+        await list.ExecuteAsync(CE.Desktop.Mdi.Cmd.Print);
+        await WaitUntil(() => main.Host.Windows.Any(w => w.View is PrintPreviewView));
+        var lp = (PrintPreviewView)main.Host.Windows.First(w => w.View is PrintPreviewView).View;
+        Assert.Contains("Gestionar Test", lp.Document.ToHtmlBody());
+        await lp.Frame!.CloseAsync();
+        await list.Frame!.CloseAsync();
+
+        // jurnalul achizițiilor: doar recepțiile, cu partener și gestiune
+        main.OpenJournal(JournalDef.All.First(j => j.Key == "purchases"));
+        var jv = (DocumentJournalView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => jv.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<DocumentJournalView.Row> r && r.Count() == 1);
+        var jr = ((IEnumerable<DocumentJournalView.Row>)jv.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource!).Single();
+        Assert.Equal(("Contabilizat", "post", "Furnizor test", "Depozit central (test)", "360,00", "MDL"), (jr.Status, jr.Icon, jr.Partner, jr.Warehouse, jr.Total, jr.Currency));
+        Assert.Equal(["№", "Data", "Serie", "Număr", "Furnizor", "Depozit", "Total", "Valută", "Documentul", "Stare", "Comentariu", "Autor"],
+            jv.GetVisualDescendants().OfType<DataGrid>().First().Columns.Select(c => c.Header?.ToString()).Where(h => h is { Length: > 0 }).ToList());
+        // export CSV (fără dialog în teste)
+        jv.GetVisualDescendants().OfType<Button>().First(b => ToolTip.GetTip(b) is string tip && tip.StartsWith("Exportă"))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        await WaitUntil(() => ListViewBase<DocumentJournalView.Row>.LastExport is { } csv && File.Exists(csv));
+        var csvText = File.ReadAllText(ListViewBase<DocumentJournalView.Row>.LastExport!);
+        // coloana „Serie” e goală în perioadă, deci ascunsă automat și neexportată
+        Assert.StartsWith("№;Data;Număr;Furnizor;Depozit;Total;Valută;Documentul;Stare;Comentariu;Autor", csvText);
+        Assert.Contains("1;10.04.2026;000001;Furnizor test;Depozit central (test);360,00;MDL;Factură de achiziție;Contabilizat;Recepție de test;Administrator test", csvText);
+        await Task.Delay(200);
+        Snap(main, "35_jurnal_achizitii.png");
+        main.OpenJournal(JournalDef.All.First(j => j.Key == "sales"));
+        var sj = (DocumentJournalView)main.Host.Active!.View;
+        await WaitUntil(() => sj.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<DocumentJournalView.Row> r && !r.Any());
+        await sj.Frame!.CloseAsync();
+
+        // copiere (F9): document nou, necontabilizat, în data de lucru, cu aceleași rânduri
+        main.Host.Activate(jv.Frame!);
+        await jv.ExecuteAsync(CE.Desktop.Mdi.Cmd.Copy);
+        await WaitUntil(() => main.Host.Active?.View is StockDocView);
+        var copy = (StockDocView)main.Host.Active!.View;
+        await WaitUntil(() => copy.Title.Contains("(nou)") && copy.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Total: 360,00") == true));
+        Assert.Contains(copy.GetVisualDescendants().OfType<TextBox>(), t => t.Text == "Recepție de test");
+        Click(copy, "OK");
+        await WaitUntil(() => main.Host.Windows.All(w => w.View is not StockDocView));
+        await jv.ReloadAsync();
+        await WaitUntil(() => jv.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource is IEnumerable<DocumentJournalView.Row> r && r.Count() == 2);
+        var copied = ((IEnumerable<DocumentJournalView.Row>)jv.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource!).Last();
+        Assert.Equal(("15.04.2026", "Contabilizat", "000002", 2), (copied.Date, copied.Status, copied.Number, copied.Ordinal));
+
+        // jurnalul bancar și cel de casă: încasare / plată pe coloane separate, contul de bani, tipul operației
+        main.OpenJournal(JournalDef.Bank);
+        var bj = (DocumentJournalView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => bj.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<DocumentJournalView.Row> r && r.Count() == 1);
+        var bRow = ((IEnumerable<DocumentJournalView.Row>)bj.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource!).Single();
+        Assert.Equal(("Cont curent (test)", "900,00", "360,00", "Încasări și plăți"), (bRow.Account, bRow.Inflow, bRow.Outflow, bRow.Operation));
+        Assert.Equal(["№", "Data", "Serie", "Număr", "Cont bancar", "Partener", "Încasare", "Plată", "Valută", "Tip operațiune", "Documentul", "Stare", "Comentariu", "Autor"],
+            bj.GetVisualDescendants().OfType<DataGrid>().First().Columns.Select(c => c.Header?.ToString()).Where(h => h is { Length: > 0 }).ToList());
+        await Task.Delay(200);
+        Snap(main, "37_jurnal_banca.png");
+        main.OpenJournal(JournalDef.Cash);
+        var cj = (DocumentJournalView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => cj.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<DocumentJournalView.Row> r && r.Count() == 1);
+        var cRow = ((IEnumerable<DocumentJournalView.Row>)cj.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource!).Single();
+        Assert.Equal(("200,00", "", "Casier test"), (cRow.Inflow, cRow.Outflow, cRow.Partner));
+        Assert.StartsWith("241.1", cRow.Account);
+        await Task.Delay(200);
+        Snap(main, "38_jurnal_casa.png");
+
+        // mai multe ferestre deschise simultan (jurnale, nomenclator, document), fiecare cu butonul ei în bara de jos
+        foreach (var w in main.Host.Windows.Where(w => w.IsMaximized).ToList()) w.ToggleMaximize();
+        main.OpenJournal(JournalDef.Sales);
+        main.Host.Open(new CatalogListView(main.Workspace, "item"));
+        await jv.ExecuteAsync(CE.Desktop.Mdi.Cmd.Edit);
+        await WaitUntil(() => main.Host.Active?.View is StockDocView sdv && sdv.Title.Contains(" nr. 0000"));
+        main.Host.Cascade();
+        await Task.Delay(400);
+        Assert.True(main.Host.Windows.Count >= 6);
+        Snap(main, "39_ferestre_multiple.png");
+
+        // raportul de clasificare: suma jurnalelor = jurnalul general, fiecare document o singură dată
+        var cls = new JournalClassificationView(main.Workspace);
+        main.Host.Open(cls);
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => cls.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<JournalClassificationView.Row> r && r.Any());
+        var clsRows = ((IEnumerable<JournalClassificationView.Row>)cls.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource!).ToList();
+        Assert.Equal("4", clsRows.Single(r => r.Journal == "Jurnalul general").Count);   // 2 facturi de achiziție, extrasul, dispoziția
+        Assert.Equal("2", clsRows.Single(r => r.Journal == "Achiziții" && r.IsTotal).Count);
+        Assert.Contains(cls.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("o singură dată ✓") == true);
+        await Task.Delay(200);
+        Snap(main, "40_clasificarea_documentelor.png");
+        await cls.Frame!.CloseAsync();
+
+        // meniul „Jurnale” deschis (pentru captură)
+        var journals = menu.Items.OfType<MenuItem>().First(m => ((string)m.Header!).Replace("_", "") == "Jurnale");
+        journals.Open();
+        await Task.Delay(300);
+        Snap(main, "36_meniu_jurnale.png");
+        journals.Close();
+
+        Assert.True(await main.Host.CloseAllAsync());
+        main.Close();
+        await services.DisposeAsync();
     }
 }

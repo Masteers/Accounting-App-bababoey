@@ -23,7 +23,9 @@ public interface IAnalyticService
 }
 
 public sealed record DocumentListItem(Guid Id, string DocType, string TypeName, string Number, DateOnly DocDate, bool IsPosted,
-    bool IsMarkedDeleted, decimal Total, string? Comment);
+    bool IsMarkedDeleted, decimal Total, string? Comment, string? Partner = null, string? Warehouse = null,
+    string? Currency = null, string? MoneyAccount = null, string? Operation = null, decimal Inflow = 0, decimal Outflow = 0, string? Author = null,
+    string Journal = "operations", string? ClassifyReason = null, string? SourceType = null, string Series = "", string NumberOnly = "");
 
 public interface IDocumentJournal
 {

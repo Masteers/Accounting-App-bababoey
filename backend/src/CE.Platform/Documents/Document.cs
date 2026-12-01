@@ -45,8 +45,8 @@ public static class DocumentTypes
         CashReceipt => "Dispoziție de încasare",
         CashPayment => "Dispoziție de plată",
         PaymentOrder => "Ordin de plată",
-        GoodsReceipt => "Recepția mărfurilor și serviciilor",
-        SalesInvoice => "Factură (livrare)",
+        GoodsReceipt => "Factură de achiziție",
+        SalesInvoice => "Factură de vânzare",
         StockTransfer => "Transfer între gestiuni",
         StockWriteOff => "Casarea stocurilor",
         InventoryCount => "Inventarierea stocurilor",
@@ -76,6 +76,9 @@ public sealed class DocumentHeader
     public decimal Total { get; set; }
     public Guid? ReversesDocumentId { get; set; }
     public int RowVersion { get; set; }
+    /// <summary>Utilizatorul care a creat documentul (persoana responsabilă de introducere) și momentul creării — doar citire.</summary>
+    public string? AuthorName { get; set; }
+    public DateTime? CreatedAt { get; set; }
     public bool IsNew => RowVersion == 0;
 }
 

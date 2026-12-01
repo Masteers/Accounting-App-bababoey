@@ -20,3 +20,5 @@ Fiecare script rulează într-o tranzacție proprie; id-ul și suma de control S
 | `0011_payroll.sql` | Parametrii de salarizare periodici, scutirile angajatului, documentele de calcul și plată a salariului |
 | `0012_closing.sql` | Documentele de închidere (`doc.closing_header`), structura rapoartelor financiare (`acc.report_line`) |
 | `0013_import_other_kind.sql` | Tipul de subconto „Alte obiecte analitice (import 1C)” pentru nomenclatoarele vechi fără corespondent |
+| `0014_accountable_attributes.sql` | Atributele gestiunilor (`ref.accountable`): tipul (depozit, magazin, secție, persoană), persoana responsabilă, adresa |
+| `0015_sales_invoice_totals.sql` | Suma facturilor de vânzare contabilizate = valoarea facturii cu TVA (fără costul descărcat); înregistrările nu se ating |

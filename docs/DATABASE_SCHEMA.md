@@ -1,4 +1,38 @@
-# DATABASE_SCHEMA — schema propusă (PostgreSQL)
+# DATABASE_SCHEMA — schema bazei de date (PostgreSQL)
+
+## A. Schema implementată (stare la 2026-12-01, migrările 0001–0015)
+
+Sursa de adevăr sunt fișierele din `migrations/` (aplicate automat la pornire, fiecare într-o tranzacție, cu sumă de control). Bani `numeric(18,2)`, cantități `numeric(18,4)`, cursuri `numeric(18,6)` — fără `float`.
+
+| Schemă | Tabel | Rol |
+|---|---|---|
+| `core` | `company`, `user_company`, `company_setting` | firme (rechizite, valuta funcțională), accesul utilizatorilor, setări periodice (conducător, contabil-șef, casier) |
+| `core` | `app_user`, `role`, `user_role` | utilizatori (PBKDF2), roluri și drepturi |
+| `core` | `accounting_period`, `numerator` | perioade închise (monoton), numerotarea documentelor pe tip/an |
+| `core` | `currency`, `currency_rate`, `payroll_param` | valute și cursuri BNM, parametrii de salarizare periodici |
+| `acc` | `chart_template`, `account`, `account_subconto`, `subconto_kind` | planul de conturi (șablon RM + planul firmei), tipurile de analitică |
+| `acc` | `entry`, `turnover` | înregistrările contabile (un rând = Dt/Ct/sumă, cu analitică, valută, cantitate) și rulajele lunare |
+| `acc` | `report_line` | structura configurabilă a situațiilor financiare |
+| `ref` | `analytic` | identitatea oricărui obiect analitic (cod, denumire, marcare pentru ștergere) |
+| `ref` | `counterparty`, `contract`, `bank_account`, `employee`, `item`, `vat_rate`, `fixed_asset`, `accountable` | atributele tipizate ale nomenclatoarelor (1:1 cu `ref.analytic`); `accountable` = gestiuni/depozite: tip, persoană responsabilă, adresă (0014) |
+| `doc` | `document` | antetul comun al **tuturor** documentelor: `id`, `company_id`, `doc_type`, `number`, `doc_date`, `status` (draft/posted), `is_marked_deleted`, `comment`, `total`, `reverses_document_id`, `created_at`, `created_by`, `posted_at`, `posted_by`, `row_version` |
+| `doc` | `manual_operation_line` | rândurile operațiilor manuale / importate |
+| `doc` | `bank_statement` + `bank_statement_line`, `cash_order`, `payment_order` | banca (contul contabil + contul bancar al firmei, rânduri de încasare/plată) și casa (casieria = contul 241.x) |
+| `doc` | `stock_doc` + `stock_doc_line`, `stock_sequence` | facturi de achiziție și vânzare, transfer, casare, inventariere; granița secvenței de stoc |
+| `doc` | `asset_line`, `payroll_header` + `payroll_line`, `closing_header` | mijloace fixe, salarii, închiderea perioadei |
+| `audit` | `log` | jurnalul de audit (append-only, protejat de trigger) |
+
+**Integritate.** Toate legăturile sunt chei străine (partener, articol, gestiune, cont, document). Antetele și rândurile documentelor contabilizate sunt protejate de triggere (`doc.guard_document`, `doc.guard_lines`): se modifică doar după anularea contabilizării, iar înregistrările se scriu doar de motorul de postare (`ce.posting`), într-o singură tranzacție cu rulajele. Perioadele închise blochează orice modificare.
+
+**Valuta documentului.** Băncile și casa păstrează valuta pe document (`bank_statement.currency_code`, `cash_order.currency_code`); documentele de stoc sunt în valuta funcțională a firmei (`core.company.functional_currency`).
+
+**Jurnalele** nu au tabele proprii: toate se citesc din `doc.document` + tabelele tipului (o singură interogare, `DocumentJournal.ListAsync`), deci un document există o singură dată și apare doar în jurnalul categoriei lui (D-060, D-064).
+
+**Suma documentului (`total`)** este suma calculată de document (factura = valoarea cu TVA); doar documentele fără sumă proprie primesc la contabilizare suma înregistrărilor (D-065; corecția datelor existente — migrarea 0015).
+
+---
+
+## B. Propunerea inițială (Etapa 0, păstrată pentru istoric)
 
 > Status: **PROPUNERE**. Pentru fiecare zonă este indicat corespondentul din 1C 7.7 **[IDENTIFICAT în 1Cv7.DD]**. Câmpurile noi sunt propuneri proprii.
 

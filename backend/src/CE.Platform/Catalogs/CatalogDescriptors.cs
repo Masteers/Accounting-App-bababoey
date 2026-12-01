@@ -97,7 +97,16 @@ public static class CatalogRegistry
         ]),
         new("unit", "Unități de măsură", "Unitate de măsură", null, []),
         new("department", "Subdiviziuni", "Subdiviziune", null, []),
-        new("accountable", "Gestionari / titulari de avans", "Gestionar", null, []),
+        new("accountable", "Gestiuni (depozite) / titulari de avans", "Gestiune", "ref.accountable",
+        [
+            new("responsible", "Persoana responsabilă (gestionar)", FieldType.Text) { MaxLength = 200, InList = true },
+            new("place_kind", "Tipul gestiunii", FieldType.Choice)
+            {
+                Choices = [("warehouse", "Depozit"), ("shop", "Magazin"), ("production", "Secție de producție"), ("person", "Persoană (titular de avans)")],
+                InList = true,
+            },
+            new("address", "Adresa", FieldType.Text) { MaxLength = 300 },
+        ]),
         new("cost_element", "Elemente de cheltuieli", "Element de cheltuieli", null, []),
         new("income", "Tipuri de venituri", "Tip de venit", null, []),
         new("tax", "Impozite și taxe", "Impozit / taxă", null, []),

@@ -21,6 +21,11 @@ public abstract class DocFormBase : MdiView
     protected readonly TextBlock Status = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.Bold, Margin = new Thickness(12, 0) };
     protected readonly TextBlock Error = new() { Classes = { "error" }, Margin = new Thickness(6, 0), MaxHeight = 90 };
     protected readonly StackPanel HeaderPanel = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4) };
+    private readonly TextBlock _docTitle = new() { Classes = { "docTitle" }, VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>Comentariul documentului (1C: „Комментарий”), comun tuturor documentelor.</summary>
+    protected readonly TextBox CommentBox = new() { MaxLength = 500 };
+    private readonly TextBlock _author = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.DimGray, Margin = new Thickness(10, 0, 0, 0) };
+    private readonly TextBlock _company = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
     private readonly Button _post = new() { Content = "Contabilizează" };
     private string _saved = "";
     protected bool Filling;
@@ -29,48 +34,59 @@ public abstract class DocFormBase : MdiView
     {
         Ws = ws;
         DateBox = Pickers.DateBox(date);
-        HeaderPanel.Children.Add(new TextBlock { Text = "Nr.:", VerticalAlignment = VerticalAlignment.Center });
+        // antet ca în formularele 1C: „<Documentul> nr. [....] din [data]”, cu titlul în roșu închis
+        HeaderPanel.Children.Add(_docTitle);
+        HeaderPanel.Children.Add(new TextBlock { Text = "nr.", Classes = { "docTitle" }, VerticalAlignment = VerticalAlignment.Center });
         HeaderPanel.Children.Add(NumberBox);
-        HeaderPanel.Children.Add(new TextBlock { Text = "din", VerticalAlignment = VerticalAlignment.Center });
+        HeaderPanel.Children.Add(new TextBlock { Text = "din", Classes = { "docTitle" }, VerticalAlignment = VerticalAlignment.Center });
         HeaderPanel.Children.Add(DateBox);
         HeaderPanel.Children.Add(Status);
+        HeaderPanel.Children.Add(_company);
+        _company.Text = "Firma: " + ws.Services.Session.CompanyName;
         var s = ws.Services.Session;
         var buttons = new List<Button>();
-        if (postable)
-        {
-            var ok = new Button { Content = "OK", IsDefault = true, IsEnabled = s.Can(Permissions.EditDocuments) && s.Can(Permissions.PostDocuments) };
-            ToolTip.SetTip(ok, "Salvează, contabilizează și închide");
-            ok.Click += async (_, _) => { if (await SaveAsync(true)) Close(); };
-            buttons.Add(ok);
-        }
-        else
-        {
-            var ok = new Button { Content = "OK", IsDefault = true, IsEnabled = s.Can(Permissions.EditDocuments) };
-            ok.Click += async (_, _) => { if (await SaveAsync(false)) Close(); };
-            buttons.Add(ok);
-        }
         var save = new Button { Content = "Salvează", IsEnabled = s.Can(Permissions.EditDocuments) };
+        ToolTip.SetTip(save, "Salvează fără a închide (1C: „Записать”)");
         save.Click += async (_, _) => await SaveAsync(IsPosted);
         buttons.Add(save);
+        if (printable)
+        {
+            var print = new Button { Content = "Tipărește" };
+            ToolTip.SetTip(print, "Forma de tipar a documentului (Ctrl+P)");
+            print.Click += async (_, _) => await GuardAsync(PrintAsync);
+            buttons.Add(print);
+        }
+        var ok = new Button
+        {
+            Content = "OK", IsDefault = true,
+            IsEnabled = s.Can(Permissions.EditDocuments) && (!postable || s.Can(Permissions.PostDocuments)),
+        };
+        ToolTip.SetTip(ok, postable ? "Salvează, contabilizează și închide" : "Salvează și închide");
+        ok.Click += async (_, _) => { if (await SaveAsync(postable)) Close(); };
+        buttons.Add(ok);
         if (postable)
         {
             _post.IsEnabled = s.Can(Permissions.PostDocuments);
             _post.Click += async (_, _) => await TogglePostAsync();
             buttons.Add(_post);
         }
-        if (printable)
-        {
-            var print = new Button { Content = "Tipărește" };
-            print.Click += async (_, _) => await GuardAsync(PrintAsync);
-            buttons.Add(print);
-        }
         var close = new Button { Content = "Închide" };
         close.Click += (_, _) => Close();
         buttons.Add(close);
+        _printable = printable;
         Buttons = FormBuilder.Buttons([.. buttons]);
     }
 
     protected Control Buttons { get; }
+    private readonly bool _printable;
+
+    public override bool Supports(string command) => command == Cmd.Print ? _printable : command is Cmd.Save;
+    public override Task ExecuteAsync(string command) => command switch
+    {
+        Cmd.Print => GuardAsync(PrintAsync),
+        Cmd.Save => SaveAsync(IsPosted),
+        _ => Task.CompletedTask,
+    };
     protected abstract DocumentHeader Header { get; }
     protected bool IsPosted => Header.Status == DocumentStatus.Posted;
     protected abstract string TypeTitle { get; }
@@ -81,6 +97,14 @@ public abstract class DocFormBase : MdiView
         var root = new DockPanel();
         var bottom = new StackPanel();
         if (footer is not null) bottom.Children.Add(footer);
+        var comment = new DockPanel { Margin = new Thickness(4, 4, 4, 0) };
+        var cl = new TextBlock { Text = "Comentariu:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        DockPanel.SetDock(cl, Dock.Left);
+        comment.Children.Add(cl);
+        DockPanel.SetDock(_author, Dock.Right);
+        comment.Children.Add(_author);
+        comment.Children.Add(CommentBox);
+        bottom.Children.Add(comment);
         bottom.Children.Add(Error);
         bottom.Children.Add(Buttons);
         DockPanel.SetDock(HeaderPanel, Dock.Top);
@@ -94,9 +118,13 @@ public abstract class DocFormBase : MdiView
     protected void FillHeader()
     {
         NumberBox.Text = Header.Number;
+        CommentBox.Text = Header.Comment;
+        _docTitle.Text = TypeTitle;
+        _author.Text = Header.IsNew ? $"Responsabil: {Ws.Services.Session.User?.FullName}"
+            : $"Responsabil: {Header.AuthorName ?? "—"}" + (Header.CreatedAt is { } at ? $", introdus la {at.ToLocalTime():dd.MM.yyyy HH:mm}" : "");
         DateBox.SelectedDate = Header.DocDate.ToDateTime(TimeOnly.MinValue);
         Title = Header.IsNew ? $"{TypeTitle} (nou)" : $"{TypeTitle} nr. {Header.Number} din {Fmt.Date(Header.DocDate)}";
-        Status.Text = Header.IsNew ? "" : IsPosted ? "✔ Contabilizat" : Header.IsMarkedDeleted ? "✖ Marcat pentru ștergere" : "Necontabilizat";
+        Status.Text = Header.IsNew ? "Nou (nesalvat)" : IsPosted ? "✔ Contabilizat" : Header.IsMarkedDeleted ? "✖ Marcat pentru ștergere" : "Necontabilizat";
         _post.Content = IsPosted ? "Anulează contabilizarea" : "Contabilizează";
     }
 
@@ -104,12 +132,14 @@ public abstract class DocFormBase : MdiView
     {
         Header.Number = NumberBox.Text?.Trim() ?? "";
         Header.DocDate = DateBox.Value() ?? Ws.Services.Session.WorkingDate;
+        Header.Comment = string.IsNullOrWhiteSpace(CommentBox.Text) ? null : CommentBox.Text.Trim();
     }
 
     /// <summary>Starea curentă a câmpurilor (pentru detectarea modificărilor).</summary>
     protected abstract string Snapshot();
-    protected void MarkSaved() => _saved = Snapshot();
-    protected bool IsDirty => Snapshot() != _saved;
+    private string FullSnapshot() => Snapshot() + "\u0001" + CommentBox.Text?.Trim();
+    protected void MarkSaved() => _saved = FullSnapshot();
+    protected bool IsDirty => FullSnapshot() != _saved;
 
     /// <summary>Citește câmpurile în document și îl salvează (cu sau fără contabilizare); întoarce documentul reîncărcat.</summary>
     protected abstract Task SaveCoreAsync(bool post);
@@ -145,7 +175,7 @@ public abstract class DocFormBase : MdiView
 
     public override async Task<bool> CanCloseAsync()
     {
-        if (Snapshot() == _saved) return true;
+        if (FullSnapshot() == _saved) return true;
         return await Dialogs.YesNoCancelAsync(OwnerWindow, "Documentul a fost modificat. Salvați modificările?") switch
         {
             DialogResult.Yes => await SaveAsync(IsPosted),
@@ -171,19 +201,41 @@ public static class DocumentForms
     public static async Task OpenAsync(Workspace ws, Guid id, string docType)
     {
         if (ws.Host.TryActivate("doc:" + id)) return;
+        ws.Host.Open(await LoadAsync(ws, id, docType, copy: false), "doc:" + id);
+    }
+
+    /// <summary>Copierea unui document (1C: „Копировать”): aceleași date, antet nou (fără număr, data de lucru, necontabilizat).</summary>
+    public static async Task OpenCopyAsync(Workspace ws, Guid id, string docType) => ws.Host.Open(await LoadAsync(ws, id, docType, copy: true));
+
+    private static async Task<MdiView> LoadAsync(Workspace ws, Guid id, string docType, bool copy)
+    {
         var co = ws.Services.Session.RequireCompany();
-        MdiView view = docType switch
+        DocumentHeader Fresh(DocumentHeader h) => copy
+            ? new DocumentHeader { CompanyId = co, DocType = h.DocType, DocDate = ws.Services.Session.WorkingDate, Comment = h.Comment }
+            : h;
+        switch (docType)
         {
-            DocumentTypes.BankStatement => new BankStatementView(ws, await ws.Services.BankCash.GetBankStatementAsync(co, id)),
-            DocumentTypes.CashReceipt or DocumentTypes.CashPayment => new CashOrderView(ws, await ws.Services.BankCash.GetCashOrderAsync(co, id)),
-            DocumentTypes.PaymentOrder => new PaymentOrderView(ws, await ws.Services.BankCash.GetPaymentOrderAsync(co, id)),
-            _ when DocumentTypes.StockTypes.Contains(docType) => new StockDocView(ws, await ws.Services.Stock.GetAsync(co, id)),
-            _ when DocumentTypes.AssetTypes.Contains(docType) => new AssetDocView(ws, await ws.Services.Assets.GetAsync(co, id)),
-            _ when DocumentTypes.PayrollTypes.Contains(docType) => new PayrollDocView(ws, await ws.Services.Payroll.GetAsync(co, id)),
-            _ when DocumentTypes.ClosingTypes.Contains(docType) => new ClosingDocView(ws, await ws.Services.Closing.GetAsync(co, id)),
-            _ => new ManualOperationView(ws, await ws.Services.ManualOperations.GetAsync(co, id)),
-        };
-        ws.Host.Open(view, "doc:" + id);
+            case DocumentTypes.BankStatement:
+            { var d = await ws.Services.BankCash.GetBankStatementAsync(co, id); d.Header = Fresh(d.Header); return new BankStatementView(ws, d); }
+            case DocumentTypes.CashReceipt or DocumentTypes.CashPayment:
+            { var d = await ws.Services.BankCash.GetCashOrderAsync(co, id); d.Header = Fresh(d.Header); return new CashOrderView(ws, d); }
+            case DocumentTypes.PaymentOrder:
+            { var d = await ws.Services.BankCash.GetPaymentOrderAsync(co, id); d.Header = Fresh(d.Header); return new PaymentOrderView(ws, d); }
+            case var t when DocumentTypes.StockTypes.Contains(t):
+            { var d = await ws.Services.Stock.GetAsync(co, id); d.Header = Fresh(d.Header); return new StockDocView(ws, d); }
+            case var t when DocumentTypes.AssetTypes.Contains(t):
+            { var d = await ws.Services.Assets.GetAsync(co, id); d.Header = Fresh(d.Header); return new AssetDocView(ws, d); }
+            case var t when DocumentTypes.PayrollTypes.Contains(t):
+            { var d = await ws.Services.Payroll.GetAsync(co, id); d.Header = Fresh(d.Header); return new PayrollDocView(ws, d); }
+            case var t when DocumentTypes.ClosingTypes.Contains(t):
+            { var d = await ws.Services.Closing.GetAsync(co, id); d.Header = Fresh(d.Header); return new ClosingDocView(ws, d); }
+            default:
+            {
+                var d = await ws.Services.ManualOperations.GetAsync(co, id);
+                if (copy) d = new ManualOperation { Header = Fresh(d.Header), Lines = d.Lines.Select(l => l.Clone()).ToList() };
+                return new ManualOperationView(ws, d);
+            }
+        }
     }
 
     public static MdiView New(Workspace ws, string docType)

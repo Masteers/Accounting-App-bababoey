@@ -19,7 +19,9 @@ public sealed class MainWindow : Window
     private readonly AppServices _services;
     private readonly Workspace _ws;
     private readonly MdiHost _host = new();
-    private readonly MenuItem _windowsMenu = new() { Header = "_Ferestre" };
+    private readonly MenuItem _windowsMenu = new() { Header = "Fe_restre" };
+    private readonly MenuItem _actionsMenu = new() { Header = "_Acțiuni" };
+    private readonly WrapPanel _windowBar = new() { Orientation = Orientation.Horizontal };
     private readonly ComboBox _companyBox = new() { Width = 260, PlaceholderText = "(selectați firma)" };
     private readonly CalendarDatePicker _workingDate = new() { SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "dd.MM.yyyy", Width = 170 };
     private readonly TextBlock _statusUser = new(), _statusCompany = new(), _statusDate = new(), _statusPeriod = new(), _statusDb = new();
@@ -35,6 +37,7 @@ public sealed class MainWindow : Window
 
         var root = new DockPanel();
         var menu = BuildMenu();
+        menu.Background = this.FindResource("Face") as IBrush;
         var toolbar = BuildToolbar();
         var status = BuildStatusBar();
         DockPanel.SetDock(menu, Dock.Top);
@@ -46,7 +49,7 @@ public sealed class MainWindow : Window
         root.Children.Add(_host);
         Content = root;
 
-        _host.Changed += (_, _) => RebuildWindowsMenu();
+        _host.Changed += (_, _) => { RebuildWindowsMenu(); RebuildWindowBar(); };
         services.Session.Changed += async (_, _) => await OnSessionChangedAsync();
         _ws.CompaniesChanged += async (_, _) => await LoadCompaniesAsync();
         _ws.DocumentsChanged += async (_, _) => await OnSessionChangedAsync();
@@ -73,107 +76,184 @@ public sealed class MainWindow : Window
     public MdiHost Host => _host;
     public Workspace Workspace => _ws;
 
-    // ------------------------------------------------------------------ meniu
+    // ------------------------------------------------------------------ meniu (ordinea din 1C 7.7)
+    private void Open(MdiView v, string? key = null) => WithCompany(() => _host.Open(v, key));
+    private void OpenDoc(string type) => WithCompany(() => _host.Open(DocumentForms.New(_ws, type)));
+    private void OpenCatalog(string kind) => WithCompany(() => _host.Open(new CatalogListView(_ws, kind), $"catalog-list:{kind}:{_services.Session.CompanyId}"));
+    public void OpenJournal(JournalDef def) => WithCompany(() => _host.Open(new DocumentJournalView(_ws, def), $"journal:{def.Key}:{_services.Session.CompanyId}"));
+
+    /// <summary>Execută o comandă din „Acțiuni” asupra ferestrei active.</summary>
+    private void Act(string cmd)
+    {
+        if (_host.Active?.View is { } v && v.Supports(cmd)) _ = v.ExecuteAsync(cmd);
+    }
+
     private Menu BuildMenu()
     {
         var s = _services.Session;
-        var menu = new Menu { Background = new SolidColorBrush(Color.Parse("#ECE9D8")) };
+        var edit = s.Can(Permissions.EditDocuments);
+        var reports = s.Can(Permissions.ViewReports);
+        var menu = new Menu();
+
         menu.Items.Add(Item("_Fișier",
-            Item("Selectare firmă...", () => OpenCompanies()),
+            Item("_Firme...", () => OpenCompanies(), "Ctrl+Shift+F", icon: "company"),
             Item("_Conexiune la baza de date...", () => _ = ConnectionAsync()),
             new Separator(),
+            Item("_Tipărește...", () => Act(Cmd.Print), "Ctrl+P", icon: "print"),
+            new Separator(),
             Item("_Ieșire", Close, "Alt+F4")));
-        var reports = s.Can(Permissions.ViewReports);
+
+        _actionsMenu.Items.Clear();
+        _actionsMenu.Items.Add(ActItem(Cmd.Add, "_Nou", "Insert", "new"));
+        _actionsMenu.Items.Add(ActItem(Cmd.Copy, "_Copiază", "F9", "copy"));
+        _actionsMenu.Items.Add(ActItem(Cmd.Edit, "_Modifică / deschide", "F2", "edit"));
+        _actionsMenu.Items.Add(ActItem(Cmd.Delete, "Marchează pentru _ștergere", "Delete", "delete"));
+        _actionsMenu.Items.Add(new Separator());
+        _actionsMenu.Items.Add(ActItem(Cmd.Refresh, "_Actualizează", "F5", "refresh"));
+        _actionsMenu.Items.Add(ActItem(Cmd.Find, "_Caută...", "Ctrl+F", "find"));
+        _actionsMenu.Items.Add(ActItem(Cmd.Print, "_Tipărește", "Ctrl+P", "print"));
+        _actionsMenu.SubmenuOpened += (_, _) => { foreach (var mi in _actionsMenu.Items.OfType<MenuItem>()) mi.IsEnabled = _host.Active?.View.Supports((string)mi.Tag!) == true; };
+        menu.Items.Add(_actionsMenu);
+
         menu.Items.Add(Item("_Operațiuni",
-            Item("_Plan de conturi", () => WithCompany(() => _host.Open(new ChartView(_ws), "chart:" + s.CompanyId))),
+            Item("_Plan de conturi", () => Open(new ChartView(_ws), "chart:" + s.CompanyId), icon: "chart"),
+            Item("_Operație manuală nouă", () => OpenDoc(DocumentTypes.ManualOperation), "Ctrl+N", edit, "operation"),
+            Item("_Jurnal general", () => OpenJournal(JournalDef.General), "Ctrl+J", icon: "journal"),
             new Separator(),
-            Item("Operație _manuală nouă", () => WithCompany(() => _host.Open(new ManualOperationView(_ws, ManualOperationView.New(_ws)))), "Ctrl+N",
-                s.Can(Permissions.EditDocuments)),
-            Item("_Jurnal de operații", () => WithCompany(() => _host.Open(new DocumentJournalView(_ws), "journal:" + s.CompanyId)), "Ctrl+J")));
-        var edit = s.Can(Permissions.EditDocuments);
-        menu.Items.Add(Item("_Banca și casa",
-            Item("_Extras bancar nou", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.BankStatement))), enabled: edit),
-            Item("Dispoziție de î_ncasare nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.CashReceipt))), enabled: edit),
-            Item("Dispoziție de _plată nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.CashPayment))), enabled: edit),
-            Item("_Ordin de plată nou", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.PaymentOrder))), enabled: edit),
+            Item("_Contabilizarea documentelor necontabilizate...", () => WithCompany(() => _ = PostDraftsAsync()), enabled: s.Can(Permissions.PostDocuments), icon: "post"),
+            Item("Închiderea _perioadei (conturile de venituri și cheltuieli)", () => OpenDoc(DocumentTypes.PeriodClosing), enabled: edit),
+            Item("Perioade _contabile...", OpenPeriods, icon: "calendar"),
+            Item("Restabilirea _secvenței documentelor de stoc...", () => WithCompany(() => _ = RestoreSequenceAsync()), enabled: s.Can(Permissions.PostDocuments)),
+            Item("_Recalcularea rulajelor...", () => WithCompany(() => _ = RecalculateAsync()), enabled: s.Can(Permissions.RecalculateTotals)),
             new Separator(),
-            Item("_Registrul de casă", () => WithCompany(() => _host.Open(new CashBookView(_ws))), enabled: reports),
-            Item("Situația decontărilor cu _clienții (221)", () => WithCompany(() => _host.Open(new SubcontoBalanceView(_ws, "221"))), enabled: reports),
-            Item("Situația decontărilor cu _furnizorii (521)", () => WithCompany(() => _host.Open(new SubcontoBalanceView(_ws, "521"))), enabled: reports),
-            Item("_Act de verificare", () => WithCompany(() => _host.Open(new ReconciliationActView(_ws))), enabled: reports)));
-        menu.Items.Add(Item("_Stocuri și vânzări",
-            Item("_Recepția mărfurilor nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.GoodsReceipt))), enabled: edit),
-            Item("_Factură (livrare) nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.SalesInvoice))), enabled: edit),
-            Item("_Transfer între gestiuni nou", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.StockTransfer))), enabled: edit),
-            Item("_Casarea stocurilor nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.StockWriteOff))), enabled: edit),
-            Item("_Inventariere nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.InventoryCount))), enabled: edit),
-            new Separator(),
-            Item("_Situația stocurilor", () => WithCompany(() => _host.Open(new StockBalanceView(_ws))), enabled: reports),
-            Item("Fișa _articolului", () => WithCompany(() => _host.Open(new ItemCardView(_ws))), enabled: reports),
-            Item("Registrul _vânzărilor", () => WithCompany(() => _host.Open(new SalesRegisterView(_ws))), enabled: reports)));
-        menu.Items.Add(Item("_Mijloace fixe",
-            Item("_Punerea în funcțiune", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.AssetCommissioning))), enabled: edit),
-            Item("_Calculul amortizării", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.Depreciation))), enabled: edit),
-            Item("_Ieșirea mijloacelor fixe", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.AssetDisposal))), enabled: edit),
-            new Separator(),
-            Item("_Registrul mijloacelor fixe", () => WithCompany(() => _host.Open(new AssetRegisterView(_ws))), enabled: reports),
-            Item("_Nomenclatorul mijloacelor fixe", () => WithCompany(() => _host.Open(new CatalogListView(_ws, "fixed_asset"), "catalog-list:fixed_asset:" + s.CompanyId)))));
-        menu.Items.Add(Item("Sa_larii",
-            Item("_Calculul salariului", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.Payroll))), enabled: edit),
-            Item("_Plata salariului", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.PayrollPayment))), enabled: edit),
-            new Separator(),
-            Item("_Situația salariilor", () => WithCompany(() => _host.Open(new PayrollSummaryView(_ws))), enabled: reports),
-            Item("_Angajați", () => WithCompany(() => _host.Open(new CatalogListView(_ws, "employee"), "catalog-list:employee:" + s.CompanyId))),
-            Item("Parametrii de _salarizare", () => WithCompany(() => _host.Open(new PayrollParamsView(_ws), "payroll-params:" + s.CompanyId)))));
-        menu.Items.Add(Item("Î_nchidere",
-            Item("_Reevaluarea valutară", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.FxRevaluation))), enabled: edit),
-            Item("Închiderea conturilor de _venituri și cheltuieli", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.PeriodClosing))), enabled: edit),
-            Item("_Transferul rezultatului anului precedent", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.ResultTransfer))), enabled: edit),
-            new Separator(),
-            Item("_Bilanțul", () => WithCompany(() => _host.Open(new FinancialStatementView(_ws, "BS"))), enabled: reports),
-            Item("Situația de _profit și pierdere", () => WithCompany(() => _host.Open(new FinancialStatementView(_ws, "PL"))), enabled: reports),
-            new Separator(),
-            Item("_Cartea mare", () => WithCompany(() => _host.Open(new GeneralLedgerView(_ws))), enabled: reports),
-            Item("Ș_ahmatka (rulaje între conturi)", () => WithCompany(() => _host.Open(new CorrespondenceView(_ws))), enabled: reports)));
-        menu.Items.Add(Item("_TVA",
-            Item("Registrul _livrărilor", () => WithCompany(() => _host.Open(new VatRegisterView(_ws, sales: true))), enabled: reports),
-            Item("Registrul _procurărilor", () => WithCompany(() => _host.Open(new VatRegisterView(_ws, sales: false))), enabled: reports),
-            new Separator(),
-            Item("_Calculul TVA pe perioadă", () => WithCompany(() => _host.Open(new VatSummaryView(_ws))), enabled: reports)));
-        var catalogs = Item("_Nomenclatoare", Item("_Firme", () => OpenCompanies(), "Ctrl+Shift+F"), new Separator());
-        foreach (var def in CE.Platform.Catalogs.CatalogRegistry.All)
+            Item("_Import din 1C 7.7...", () => _host.Open(new ImportView(_ws), "import"), enabled: s.Can(Permissions.Import), icon: "import")));
+
+        var catalogs = Item("_Nomenclatoare", Item("_Firme", () => OpenCompanies(), icon: "company"), new Separator());
+        // ordinea uzuală de lucru: parteneri, produse, depozite, bani, personal, contracte, apoi celelalte
+        string[] first = ["counterparty", "item", "material", "accountable", "bank_account", "employee", "contract", "fixed_asset"];
+        var ordered = CE.Platform.Catalogs.CatalogRegistry.All.OrderBy(d => Array.IndexOf(first, d.Kind) is var i && i >= 0 ? i : 100).ToList();
+        foreach (var def in ordered)
         {
             var kind = def.Kind;
-            catalogs.Items.Add(Item(def.Title, () => WithCompany(() => _host.Open(new CatalogListView(_ws, kind), $"catalog-list:{kind}:{s.CompanyId}"))));
+            if (kind == "vat_rate") catalogs.Items.Add(new Separator());
+            catalogs.Items.Add(Item(def.Title, () => OpenCatalog(kind), icon: "catalog"));
         }
         catalogs.Items.Add(new Separator());
+        catalogs.Items.Add(Item("_Plan de conturi", () => Open(new ChartView(_ws), "chart:" + s.CompanyId), icon: "chart"));
         catalogs.Items.Add(Item("_Valute și cursuri", () => _host.Open(new CurrencyView(_ws), "currencies")));
-        catalogs.Items.Add(Item("_Toate obiectele analitice (subconto)...", () => WithCompany(() => _host.Open(new AnalyticView(_ws), "analytics:" + s.CompanyId))));
+        catalogs.Items.Add(Item("_Toate obiectele analitice (subconto)...", () => Open(new AnalyticView(_ws), "analytics:" + s.CompanyId)));
         menu.Items.Add(catalogs);
+
+        // documentele grupate pe module (ca în 1C: Документы → submeniuri pe domenii)
+        MenuItem Doc(string header, string type, string? icon = null) => Item(header, () => OpenDoc(type), enabled: edit, icon: icon);
+        MenuItem Jr(JournalDef j) => Item("Jurnalul...", () => OpenJournal(j), icon: "journal");
+        menu.Items.Add(Item("_Documente",
+            Item("_Achiziții",
+                Doc("_Factură de achiziție (mărfuri, materiale, servicii)", DocumentTypes.GoodsReceipt, "receipt"),
+                new Separator(), Jr(JournalDef.Purchases)),
+            Item("_Vânzări",
+                Doc("_Factură de vânzare (livrare de mărfuri, servicii)", DocumentTypes.SalesInvoice, "invoice"),
+                new Separator(), Jr(JournalDef.Sales)),
+            Item("_Bancă",
+                Doc("_Extras bancar (încasări, plăți, comisioane, transferuri)", DocumentTypes.BankStatement, "bank"),
+                Doc("_Ordin de plată", DocumentTypes.PaymentOrder, "doc"),
+                new Separator(), Jr(JournalDef.Bank)),
+            Item("_Casă",
+                Doc("Dispoziție de î_ncasare", DocumentTypes.CashReceipt, "cashIn"),
+                Doc("Dispoziție de _plată", DocumentTypes.CashPayment, "cashOut"),
+                new Separator(), Jr(JournalDef.Cash)),
+            Item("Operațiuni _contabile",
+                Doc("_Operație manuală (notă contabilă)", DocumentTypes.ManualOperation, "operation"),
+                new Separator(),
+                Doc("_Reevaluarea valutară", DocumentTypes.FxRevaluation),
+                Doc("Închiderea conturilor de _venituri și cheltuieli", DocumentTypes.PeriodClosing),
+                Doc("_Transferul rezultatului anului precedent", DocumentTypes.ResultTransfer),
+                new Separator(), Jr(JournalDef.Operations)),
+            Item("Alte documente (_gestiune)",
+                Doc("_Transfer între depozite", DocumentTypes.StockTransfer),
+                Doc("_Casarea stocurilor", DocumentTypes.StockWriteOff),
+                Doc("_Inventariere", DocumentTypes.InventoryCount),
+                new Separator(), Jr(JournalDef.Stock)),
+            new Separator(),
+            Item("_Mijloace fixe",
+                Doc("_Punerea în funcțiune", DocumentTypes.AssetCommissioning),
+                Doc("_Calculul amortizării", DocumentTypes.Depreciation),
+                Doc("_Ieșirea mijloacelor fixe", DocumentTypes.AssetDisposal),
+                new Separator(), Jr(JournalDef.Assets)),
+            Item("_Salarii",
+                Doc("_Calculul salariului", DocumentTypes.Payroll),
+                Doc("_Plata salariului", DocumentTypes.PayrollPayment),
+                new Separator(), Jr(JournalDef.Payroll))));
+
+        var journals = Item("_Jurnale");
+        foreach (var j in JournalDef.All)
+        {
+            var def = j;
+            journals.Items.Add(Item(def.Title, () => OpenJournal(def), def == JournalDef.General ? "Ctrl+J" : null, icon: "journal"));
+            if (def == JournalDef.General || def == JournalDef.Payroll) journals.Items.Add(new Separator());
+        }
+        journals.Items.Add(new Separator());
+        journals.Items.Add(Item("Registrul jurnal al î_nregistrărilor contabile", () => Open(new EntryJournalView(_ws)), enabled: reports, icon: "operation"));
+        menu.Items.Add(journals);
+
         menu.Items.Add(Item("_Rapoarte",
-            Item("_Balanța de verificare", () => WithCompany(() => _host.Open(new TrialBalanceView(_ws))), "Ctrl+B", reports),
-            Item("_Fișa contului", () => WithCompany(() => _host.Open(new AccountCardView(_ws))), enabled: reports),
-            Item("_Analiza contului", () => WithCompany(() => _host.Open(new AccountAnalysisView(_ws))), enabled: reports),
-            Item("_Registrul jurnal al înregistrărilor", () => WithCompany(() => _host.Open(new EntryJournalView(_ws))), enabled: reports),
+            Item("_Balanța de verificare", () => Open(new TrialBalanceView(_ws)), "Ctrl+B", reports, "balance"),
+            Item("_Fișa contului", () => Open(new AccountCardView(_ws)), enabled: reports, icon: "report"),
+            Item("_Analiza contului", () => Open(new AccountAnalysisView(_ws)), enabled: reports, icon: "report"),
+            Item("_Cartea mare", () => Open(new GeneralLedgerView(_ws)), enabled: reports, icon: "report"),
+            Item("Ș_ahmatka (rulaje între conturi)", () => Open(new CorrespondenceView(_ws)), enabled: reports),
+            Item("_Solduri pe analitică (subconto)", () => Open(new SubcontoBalanceView(_ws)), enabled: reports),
             new Separator(),
-            Item("_Solduri pe analitică (subconto)", () => WithCompany(() => _host.Open(new SubcontoBalanceView(_ws))), enabled: reports)));
-        var service = Item("_Service",
-            Item("_Perioade contabile", OpenPeriods),
-            Item("_Data de lucru...", () => _workingDate.Focus()),
-            Item("_Import din 1C 7.7...", () => _host.Open(new ImportView(_ws), "import"), enabled: s.Can(Permissions.Import)),
-            Item("Restabilirea _secvenței documentelor de stoc", () => WithCompany(() => _ = RestoreSequenceAsync()), enabled: s.Can(Permissions.PostDocuments)),
-            Item("_Recalcularea rulajelor", () => WithCompany(() => _ = RecalculateAsync()), enabled: s.Can(Permissions.RecalculateTotals)),
+            Item("Creanțe și datorii",
+                Item("Decontări cu _clienții (221)", () => Open(new SubcontoBalanceView(_ws, "221")), enabled: reports),
+                Item("Decontări cu _furnizorii (521)", () => Open(new SubcontoBalanceView(_ws, "521")), enabled: reports),
+                Item("_Act de verificare", () => Open(new ReconciliationActView(_ws)), enabled: reports)),
+            Item("Solduri _bancare (242, 243)", () => Open(new SubcontoBalanceView(_ws, "242")), enabled: reports, icon: "bank"),
+            Item("Solduri de _casă (241)", () => Open(new SubcontoBalanceView(_ws, "241")), enabled: reports, icon: "cashIn"),
+            Item("_Registrul de casă", () => Open(new CashBookView(_ws)), enabled: reports, icon: "cashIn"),
+            Item("S_tocuri",
+                Item("_Situația stocurilor", () => Open(new StockBalanceView(_ws)), enabled: reports, icon: "balances"),
+                Item("Fișa _articolului", () => Open(new ItemCardView(_ws)), enabled: reports),
+                Item("Registrul _vânzărilor", () => Open(new SalesRegisterView(_ws)), enabled: reports)),
+            Item("_TVA",
+                Item("Registrul _livrărilor", () => Open(new VatRegisterView(_ws, sales: true)), enabled: reports),
+                Item("Registrul _procurărilor", () => Open(new VatRegisterView(_ws, sales: false)), enabled: reports),
+                Item("_Calculul TVA pe perioadă", () => Open(new VatSummaryView(_ws)), enabled: reports)),
+            Item("_Mijloace fixe",
+                Item("_Registrul mijloacelor fixe", () => Open(new AssetRegisterView(_ws)), enabled: reports)),
+            Item("Sa_larii",
+                Item("_Situația salariilor", () => Open(new PayrollSummaryView(_ws)), enabled: reports)),
             new Separator(),
-            Item("_Utilizatori", () => _host.Open(new UserListView(_ws), "users"), enabled: s.Can(Permissions.ManageUsers)),
-            Item("_Jurnal de audit", () => _host.Open(new AuditView(_ws), "audit")));
-        menu.Items.Add(service);
+            Item("_Bilanțul", () => Open(new FinancialStatementView(_ws, "BS")), enabled: reports, icon: "report"),
+            Item("Situația de _profit și pierdere", () => Open(new FinancialStatementView(_ws, "PL")), enabled: reports, icon: "report")));
+
+        menu.Items.Add(Item("_Service",
+            Item("_Data de lucru...", () => _workingDate.Focus(), icon: "calendar"),
+            Item("_Perioade contabile...", OpenPeriods),
+            Item("_Clasificarea documentelor pe jurnale", () => Open(new JournalClassificationView(_ws)), icon: "journal"),
+            Item("Parametrii de _salarizare...", () => Open(new PayrollParamsView(_ws), "payroll-params:" + s.CompanyId), icon: "settings"),
+            new Separator(),
+            Item("_Utilizatori", () => _host.Open(new UserListView(_ws), "users"), enabled: s.Can(Permissions.ManageUsers), icon: "users"),
+            Item("_Jurnal de audit", () => _host.Open(new AuditView(_ws), "audit"), icon: "audit"),
+            new Separator(),
+            Item("_Import din 1C 7.7...", () => _host.Open(new ImportView(_ws), "import"), enabled: s.Can(Permissions.Import), icon: "import"),
+            Item("_Conexiune la baza de date...", () => _ = ConnectionAsync())));
         menu.Items.Add(_windowsMenu);
         menu.Items.Add(Item("_Ajutor",
             Item("_Despre program", () => _ = Dialogs.InfoAsync(this,
-                "Contabilitate Enterprise\nEtapa 9 — Închiderea perioadei și situațiile financiare\n\nSistem de contabilitate inspirat din arhitectura 1C:Enterprise 7.7, reconstruit pe .NET, Avalonia și PostgreSQL.",
-                "Despre program"))));
+                "Contabilitate Enterprise\n\nSistem de contabilitate inspirat din arhitectura și modul de lucru al 1C:Предприятие 7.7, " +
+                "reconstruit pe .NET, Avalonia și PostgreSQL.\n\nTaste: Ins — nou, F9 — copiază, F2/Enter — deschide, Del — marchează pentru ștergere, " +
+                "F5 — actualizează, Ctrl+F — caută, Ctrl+P — tipărește, Ctrl+F4 — închide fereastra, Ctrl+Tab — fereastra următoare.",
+                "Despre program"), icon: "help")));
         RebuildWindowsMenu();
         return menu;
+    }
+
+    private MenuItem ActItem(string cmd, string header, string gesture, string icon)
+    {
+        var mi = Item(header, () => Act(cmd), gesture, icon: icon);
+        mi.Tag = cmd;
+        return mi;
     }
 
     private static MenuItem Item(string header, params object[] children)
@@ -183,9 +263,10 @@ public sealed class MainWindow : Window
         return mi;
     }
 
-    private static MenuItem Item(string header, Action onClick, string? gesture = null, bool enabled = true)
+    private static MenuItem Item(string header, Action onClick, string? gesture = null, bool enabled = true, string? icon = null)
     {
         var mi = new MenuItem { Header = header, IsEnabled = enabled };
+        if (icon is not null) mi.Icon = Icons.Get(icon);
         if (gesture is not null) mi.InputGesture = KeyGesture.Parse(gesture);
         mi.Click += (_, _) => onClick();
         return mi;
@@ -210,49 +291,102 @@ public sealed class MainWindow : Window
         }
     }
 
-    // ------------------------------------------------------------------ bară de instrumente
+    // ------------------------------------------------------------------ bare de instrumente (pictograme mici, ca în 1C)
     private Control BuildToolbar()
     {
-        var left = new WrapPanel { Orientation = Orientation.Horizontal };
-        left.Children.Add(FormBuilder.ToolButton("🏢 Firme", "Nomenclatorul firmelor", () => OpenCompanies()));
-        left.Children.Add(FormBuilder.ToolButton("🤝 Parteneri", "Nomenclatorul partenerilor", () => WithCompany(() => _host.Open(new CatalogListView(_ws, "counterparty"), "catalog-list:counterparty:" + _services.Session.CompanyId))));
-        left.Children.Add(FormBuilder.ToolButton("📒 Plan conturi", "Planul de conturi", () => WithCompany(() => _host.Open(new ChartView(_ws), "chart:" + _services.Session.CompanyId))));
-        if (_services.Session.Can(Permissions.EditDocuments))
-            left.Children.Add(FormBuilder.ToolButton("✍ Operație", "Operație manuală nouă (Ctrl+N)", () => WithCompany(() => _host.Open(new ManualOperationView(_ws, ManualOperationView.New(_ws))))));
-        left.Children.Add(FormBuilder.ToolButton("🗂 Jurnal", "Jurnal de operații (Ctrl+J)", () => WithCompany(() => _host.Open(new DocumentJournalView(_ws), "journal:" + _services.Session.CompanyId))));
-        if (_services.Session.Can(Permissions.EditDocuments))
-        {
-            left.Children.Add(FormBuilder.ToolButton("🏦 Extras", "Extras bancar nou", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.BankStatement)))));
-            left.Children.Add(FormBuilder.ToolButton("💵 DI", "Dispoziție de încasare nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.CashReceipt)))));
-            left.Children.Add(FormBuilder.ToolButton("💸 DP", "Dispoziție de plată nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.CashPayment)))));
-            left.Children.Add(FormBuilder.ToolButton("📦 Recepție", "Recepția mărfurilor nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.GoodsReceipt)))));
-            left.Children.Add(FormBuilder.ToolButton("🧾 Factură", "Factură (livrare) nouă", () => WithCompany(() => _host.Open(DocumentForms.New(_ws, DocumentTypes.SalesInvoice)))));
-        }
-        if (_services.Session.Can(Permissions.ViewReports))
-            left.Children.Add(FormBuilder.ToolButton("⚖ Balanța", "Balanța de verificare (Ctrl+B)", () => WithCompany(() => _host.Open(new TrialBalanceView(_ws)))));
-        left.Children.Add(FormBuilder.ToolButton("📅 Perioade", "Perioade contabile", OpenPeriods));
-        if (_services.Session.Can(Permissions.ManageUsers))
-            left.Children.Add(FormBuilder.ToolButton("👤 Utilizatori", "Utilizatori și roluri", () => _host.Open(new UserListView(_ws), "users")));
-        left.Children.Add(FormBuilder.ToolButton("📜 Audit", "Jurnal de audit", () => _host.Open(new AuditView(_ws), "audit")));
+        var s = _services.Session;
+        var edit = s.Can(Permissions.EditDocuments);
+        Button B(string icon, string tip, Action a) => FormBuilder.IconButton(icon, tip, a);
 
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
+        // bara „Standard”: acțiunile asupra ferestrei active
+        var standard = Strip(
+            B("new", "Nou (Ins)", () => Act(Cmd.Add)), B("copy", "Copiază (F9)", () => Act(Cmd.Copy)),
+            B("edit", "Modifică / deschide (F2)", () => Act(Cmd.Edit)), B("delete", "Marchează pentru ștergere (Del)", () => Act(Cmd.Delete)),
+            FormBuilder.ToolSeparator(),
+            B("refresh", "Actualizează (F5)", () => Act(Cmd.Refresh)), B("find", "Caută (Ctrl+F)", () => Act(Cmd.Find)), B("print", "Tipărește (Ctrl+P)", () => Act(Cmd.Print)),
+            FormBuilder.ToolSeparator(),
+            B("help", "Despre program", () => _ = Dialogs.InfoAsync(this, "Contabilitate Enterprise — vezi Ajutor → Despre program.")));
+
+        // bara modulelor, în ordinea: Companii, Parteneri, Produse, Depozite | Achiziții, Vânzări, Bancă, Casă | Contabilitate | Rapoarte
+        var acc = new List<Control>
+        {
+            B("company", "Firme (companii)", () => OpenCompanies()),
+            B("partners", "Parteneri (clienți, furnizori)", () => OpenCatalog("counterparty")),
+            B("catalog", "Mărfuri și servicii", () => OpenCatalog("item")),
+            B("receipt", "Depozite (gestiuni)", () => OpenCatalog("accountable")),
+            FormBuilder.ToolSeparator(),
+            B("receipt", "Jurnalul achizițiilor", () => OpenJournal(JournalDef.Purchases)),
+            B("invoice", "Jurnalul vânzărilor", () => OpenJournal(JournalDef.Sales)),
+            B("bank", "Jurnalul documentelor bancare", () => OpenJournal(JournalDef.Bank)),
+            B("cashIn", "Jurnalul documentelor de casă", () => OpenJournal(JournalDef.Cash)),
+            FormBuilder.ToolSeparator(),
+            B("journal", "Jurnal general (Ctrl+J)", () => OpenJournal(JournalDef.General)),
+            B("operation", "Jurnalul operațiilor contabile", () => OpenJournal(JournalDef.Operations)),
+            B("chart", "Planul de conturi", () => Open(new ChartView(_ws), "chart:" + s.CompanyId)),
+            FormBuilder.ToolSeparator(),
+        };
+        if (s.Can(Permissions.ViewReports))
+            acc.AddRange([
+                B("balance", "Balanța de verificare (Ctrl+B)", () => Open(new TrialBalanceView(_ws))),
+                B("report", "Fișa contului", () => Open(new AccountCardView(_ws))),
+                B("balances", "Situația stocurilor", () => Open(new StockBalanceView(_ws))),
+            ]);
+        if (s.Can(Permissions.ManageUsers))
+            acc.AddRange([FormBuilder.ToolSeparator(), B("users", "Administrare: utilizatori și drepturi", () => _host.Open(new UserListView(_ws), "users"))]);
+        var accounting = Strip([.. acc]);
+
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0) };
         right.Children.Add(new TextBlock { Text = "Firma:", VerticalAlignment = VerticalAlignment.Center });
         right.Children.Add(_companyBox);
-        right.Children.Add(new TextBlock { Text = "Data de lucru:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) });
+        right.Children.Add(new TextBlock { Text = "Data de lucru:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
         right.Children.Add(_workingDate);
         _companyBox.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<CompanyListItem>((c, _) =>
             new TextBlock { Text = c is null ? "" : string.IsNullOrEmpty(c.FiscalCode) ? c.Name : $"{c.Name}  ({c.FiscalCode})" });
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        grid.Children.Add(left);
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(right);
+        var bars = new WrapPanel { Orientation = Orientation.Horizontal };
+        bars.Children.Add(standard);
+        bars.Children.Add(accounting);
+        bars.Children.Add(new Border { Child = right, Margin = new Thickness(2, 1) });
         return new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#ECE9D8")),
-            BorderBrush = Brushes.Silver, BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(4, 3), Child = grid,
+            Background = this.FindResource("Face") as IBrush, BorderBrush = Brushes.White, BorderThickness = new Thickness(0, 1, 0, 0),
+            Child = new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(1), Child = bars },
         };
+    }
+
+    /// <summary>O bară de instrumente: mâner în relief + butoane.</summary>
+    private static Control Strip(params Control[] items)
+    {
+        var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
+        p.Children.Add(new Border { Width = 3, Margin = new Thickness(2, 2, 3, 2), BorderBrush = Brushes.White, BorderThickness = new Thickness(1, 1, 0, 0),
+            Child = new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(0, 0, 1, 1) } });
+        foreach (var i in items) p.Children.Add(i);
+        return new Border { Margin = new Thickness(1), Padding = new Thickness(0, 1, 4, 1), BorderBrush = Brushes.White, BorderThickness = new Thickness(1, 1, 0, 0),
+            Child = p, };
+    }
+
+    /// <summary>Bara ferestrelor (jos, deasupra barei de stare): câte un buton pentru fiecare fereastră deschisă, ca în 1C 7.7.</summary>
+    private void RebuildWindowBar()
+    {
+        _windowBar.Children.Clear();
+        foreach (var w in _host.Windows)
+        {
+            var child = w;
+            var active = child == _host.Active;
+            var b = new Button
+            {
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, Children = { Icons.Get("window"),
+                    new TextBlock { Text = child.View.Title, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+                        FontWeight = active ? FontWeight.Bold : FontWeight.Normal } } },
+                MinWidth = 120, Height = 22, Padding = new Thickness(4, 0), HorizontalContentAlignment = HorizontalAlignment.Left, Focusable = false,
+                Margin = new Thickness(1, 1, 0, 1),
+                Background = active ? new SolidColorBrush(Color.Parse("#E8E6E0")) : null,
+            };
+            if (active) b.Classes.Add("pressed");
+            ToolTip.SetTip(b, child.View.Title);
+            b.Click += (_, _) => _host.Activate(child);
+            _windowBar.Children.Add(b);
+        }
     }
 
     private Control BuildStatusBar()
@@ -261,10 +395,16 @@ public sealed class MainWindow : Window
         foreach (var t in new[] { _statusUser, _statusCompany, _statusDate, _statusPeriod, _statusDb })
             panel.Children.Add(new Border
             {
-                BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1, 1, 0, 0), Padding = new Thickness(6, 1),
-                Margin = new Thickness(0, 0, 3, 0), Child = t,
+                BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1, 1, 0, 0), Margin = new Thickness(0, 0, 2, 0),
+                Child = new Border { BorderBrush = Brushes.White, BorderThickness = new Thickness(0, 0, 1, 1), Padding = new Thickness(5, 0), Child = t },
             });
-        return new Border { Background = new SolidColorBrush(Color.Parse("#ECE9D8")), Padding = new Thickness(2), Child = panel };
+        var root = new DockPanel();
+        var winBar = new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(0, 1, 0, 0), Child = new Border
+            { BorderBrush = Brushes.White, BorderThickness = new Thickness(0, 1, 0, 0), MinHeight = 25, Child = _windowBar } };
+        DockPanel.SetDock(winBar, Dock.Top);
+        root.Children.Add(winBar);
+        root.Children.Add(new Border { Padding = new Thickness(2), Child = panel });
+        return root;
     }
 
     // ------------------------------------------------------------------ comenzi
@@ -300,6 +440,27 @@ public sealed class MainWindow : Window
             await OnSessionChangedAsync();
         }
         catch (Exception ex) { await Dialogs.ShowExceptionAsync(this, ex); }
+    }
+
+    /// <summary>Contabilizează în ordine cronologică documentele necontabilizate (nemarcate) dintr-o perioadă (1C: „Проведение документов”).</summary>
+    private async Task PostDraftsAsync()
+    {
+        var co = _services.Session.RequireCompany();
+        var wd = _services.Session.WorkingDate;
+        var from = new DateOnly(wd.Year, wd.Month, 1);
+        var to = from.AddMonths(1).AddDays(-1);
+        var drafts = (await _services.Documents.ListAsync(co, from, to, null)).Where(d => !d.IsPosted && !d.IsMarkedDeleted).ToList();
+        if (drafts.Count == 0) { await Dialogs.InfoAsync(this, $"Nu există documente necontabilizate în {from:MM.yyyy}."); return; }
+        if (!await Dialogs.ConfirmAsync(this, $"Contabilizați cele {drafts.Count} documente necontabilizate din {from:MM.yyyy}, în ordine cronologică?")) return;
+        var ok = 0;
+        var errors = new List<string>();
+        foreach (var d in drafts)
+        {
+            try { await _services.Posting.PostAsync(co, d.Id); ok++; }
+            catch (Exception ex) { errors.Add($"{d.TypeName} nr. {d.Number} din {d.DocDate:dd.MM.yyyy}: {ex.Message}"); }
+        }
+        _ws.NotifyDocumentsChanged();
+        await Dialogs.InfoAsync(this, $"Contabilizate: {ok}. Cu erori: {errors.Count}." + (errors.Count > 0 ? "\n\n" + string.Join("\n", errors.Take(15)) : ""));
     }
 
     private async Task RecalculateAsync()
@@ -374,8 +535,9 @@ public sealed class MainWindow : Window
         else if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.F) { e.Handled = true; OpenCompanies(); }
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.N && _services.Session.Can(Permissions.EditDocuments))
         { e.Handled = true; WithCompany(() => _host.Open(new ManualOperationView(_ws, ManualOperationView.New(_ws)))); }
-        else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.J)
-        { e.Handled = true; WithCompany(() => _host.Open(new DocumentJournalView(_ws), "journal:" + _services.Session.CompanyId)); }
+        else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.J) { e.Handled = true; OpenJournal(JournalDef.General); }
+        else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.P) { e.Handled = true; Act(Cmd.Print); }
+        else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.F) { e.Handled = true; Act(Cmd.Find); }
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.B && _services.Session.Can(Permissions.ViewReports))
         { e.Handled = true; WithCompany(() => _host.Open(new TrialBalanceView(_ws))); }
         else if (e.Key == Key.Escape && _host.Active is { } active && e.Source is not TextBox) { e.Handled = true; await active.CloseAsync(); }

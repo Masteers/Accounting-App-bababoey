@@ -2,36 +2,175 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="CE.Desktop.App"
              RequestedThemeVariant="Light">
+  <!--
+    Aspect „Windows clasic” (98/2000), ca mediul în care rula 1C:Предприятие 7.7:
+    suprafață gri #D4D0C8, margini 3D (lumină sus-stânga, umbră jos-dreapta), font Tahoma 11 px, tabele dense.
+    Stilurile sunt proprii (nu sunt copiate resurse 1C).
+  -->
+  <Application.Resources>
+    <SolidColorBrush x:Key="Face" Color="#D4D0C8" />
+    <SolidColorBrush x:Key="Light" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Shadow" Color="#808080" />
+    <SolidColorBrush x:Key="DarkShadow" Color="#404040" />
+    <SolidColorBrush x:Key="Selection" Color="#0A246A" />
+    <FontFamily x:Key="ClassicFont">Tahoma, Verdana, DejaVu Sans, Inter</FontFamily>
+  </Application.Resources>
   <Application.Styles>
     <SimpleTheme />
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Simple.xaml" />
+
     <Style Selector="Window">
-      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontFamily" Value="{StaticResource ClassicFont}" />
+      <Setter Property="Background" Value="{StaticResource Face}" />
     </Style>
-    <Style Selector="TextBox">
-      <Setter Property="MinHeight" Value="22" />
-      <Setter Property="Padding" Value="3,2" />
+    <Style Selector="Popup">
+      <Setter Property="TextElement.FontSize" Value="11" />
+      <Setter Property="TextElement.FontFamily" Value="{StaticResource ClassicFont}" />
     </Style>
+
+    <!-- butoane 3D -->
     <Style Selector="Button">
-      <Setter Property="Padding" Value="10,3" />
-      <Setter Property="MinWidth" Value="76" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="MinWidth" Value="75" />
+      <Setter Property="MinHeight" Value="23" />
+      <Setter Property="Background" Value="{StaticResource Face}" />
+      <Setter Property="Foreground" Value="Black" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="frame" BorderBrush="Transparent" BorderThickness="1">
+            <Border Name="outer" BorderBrush="{StaticResource DarkShadow}" BorderThickness="0,0,1,1" Background="{TemplateBinding Background}">
+              <Border Name="light" BorderBrush="{StaticResource Light}" BorderThickness="1,1,0,0">
+                <Border Name="inner" BorderBrush="{StaticResource Shadow}" BorderThickness="0,0,1,1">
+                  <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                    ContentTemplate="{TemplateBinding ContentTemplate}" Padding="{TemplateBinding Padding}"
+                                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                    RecognizesAccessKey="True" />
+                </Border>
+              </Border>
+            </Border>
+          </Border>
+        </ControlTemplate>
+      </Setter>
     </Style>
-    <Style Selector="Button.tool">
-      <Setter Property="MinWidth" Value="0" />
-      <Setter Property="Padding" Value="6,2" />
-      <Setter Property="Background" Value="Transparent" />
+    <Style Selector="Button:pressed /template/ Border#outer">
+      <Setter Property="BorderBrush" Value="{StaticResource Shadow}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button:pressed /template/ Border#light">
       <Setter Property="BorderThickness" Value="0" />
     </Style>
-    <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#DDE6F5" />
+    <Style Selector="Button:pressed /template/ Border#inner">
+      <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter">
+      <Setter Property="RenderTransform" Value="translate(1px,1px)" />
+    </Style>
+    <Style Selector="Button:disabled">
+      <Setter Property="Foreground" Value="#808080" />
+    </Style>
+    <Style Selector="Button:focus /template/ Border#frame, Button.default /template/ Border#frame">
+      <Setter Property="BorderBrush" Value="Black" />
+    </Style>
+
+    <!-- butoane plate ale barelor de instrumente: în relief doar la trecerea mouse-ului -->
+    <Style Selector="Button.tool">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="Padding" Value="3,1" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tool /template/ Border#outer">
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tool /template/ Border#light">
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tool /template/ Border#inner">
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tool /template/ Border#frame">
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tool:pointerover /template/ Border#light">
+      <Setter Property="BorderBrush" Value="{StaticResource Light}" />
+    </Style>
+    <Style Selector="Button.tool:pointerover /template/ Border#inner">
+      <Setter Property="BorderBrush" Value="{StaticResource Shadow}" />
+    </Style>
+    <Style Selector="Button.tool:pressed /template/ Border#outer">
+      <Setter Property="BorderBrush" Value="{StaticResource Shadow}" />
+    </Style>
+    <Style Selector="Button.tool:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <!-- câmpuri de editare „adâncite” -->
+    <Style Selector="TextBox, ComboBox, CalendarDatePicker">
+      <Setter Property="MinHeight" Value="20" />
+      <Setter Property="BorderBrush" Value="#7F9DB9" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="Padding" Value="3,1" />
+      <Setter Property="Background" Value="White" />
+    </Style>
+    <Style Selector="TextBox:disabled /template/ Border#border, TextBox:readonly /template/ Border#border">
+      <Setter Property="Background" Value="{StaticResource Face}" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Padding" Value="3,1" />
+      <Setter Property="Background" Value="White" />
+    </Style>
+    <Style Selector="CheckBox /template/ Border#border">
+      <Setter Property="BorderBrush" Value="#7F9DB9" />
+      <Setter Property="Background" Value="White" />
+    </Style>
+
+    <!-- meniuri -->
+    <Style Selector="Menu">
+      <Setter Property="Background" Value="{StaticResource Face}" />
+    </Style>
+    <Style Selector="MenuItem">
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+
+    <!-- tabele dense cu antet gri în relief -->
     <Style Selector="DataGrid">
       <Setter Property="GridLinesVisibility" Value="All" />
-      <Setter Property="HorizontalGridLinesBrush" Value="#D8D8D8" />
-      <Setter Property="VerticalGridLinesBrush" Value="#D8D8D8" />
-      <Setter Property="RowHeight" Value="20" />
+      <Setter Property="HorizontalGridLinesBrush" Value="#C0C0C0" />
+      <Setter Property="VerticalGridLinesBrush" Value="#C0C0C0" />
+      <Setter Property="RowHeight" Value="18" />
       <Setter Property="RowBackground" Value="White" />
       <Setter Property="Background" Value="White" />
+      <Setter Property="BorderBrush" Value="{StaticResource Shadow}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="DataGridColumnHeader">
+      <Setter Property="Background" Value="{StaticResource Face}" />
+      <Setter Property="Foreground" Value="Black" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="MinHeight" Value="19" />
+      <Setter Property="Padding" Value="4,1" />
+    </Style>
+    <Style Selector="DataGridColumnHeader /template/ Border#HeaderBorder">
+      <Setter Property="BorderBrush" Value="{StaticResource Shadow}" />
+      <Setter Property="BorderThickness" Value="0,0,1,1" />
+    </Style>
+    <Style Selector="DataGridCell">
+      <Setter Property="Padding" Value="3,0" />
+      <Setter Property="MinHeight" Value="18" />
+    </Style>
+    <Style Selector="DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
+      <Setter Property="Fill" Value="{StaticResource Selection}" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="DataGridRow:selected">
+      <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="DataGridCell.num">
       <Setter Property="HorizontalContentAlignment" Value="Right" />
@@ -41,14 +180,20 @@
       <Setter Property="Background" Value="#F1EFE2" />
     </Style>
     <Style Selector="DataGridRow.group">
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="DataGridRow.deleted">
       <Setter Property="Foreground" Value="#999999" />
     </Style>
+
     <Style Selector="TextBlock.error">
       <Setter Property="Foreground" Value="#B00020" />
       <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.docTitle">
+      <Setter Property="Foreground" Value="#800000" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontSize" Value="13" />
     </Style>
   </Application.Styles>
 </Application>

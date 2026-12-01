@@ -9,6 +9,7 @@ public static class Fmt
 
     public static string Money(decimal v) => v == 0 ? "" : v.ToString("#,##0.00", Nfi);
     public static string MoneyZero(decimal v) => v.ToString("#,##0.00", Nfi);
+    public static string Price(decimal v) => v.ToString("#,##0.00##", Nfi);
     public static string Qty(decimal v) => v == 0 ? "" : v.ToString("#,##0.####", Nfi);
     public static string Date(DateOnly d) => d.ToString("dd.MM.yyyy");
 

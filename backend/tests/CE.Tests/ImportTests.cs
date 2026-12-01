@@ -1,3 +1,4 @@
+using CE.Platform.Documents;
 using CE.Infrastructure.Accounting;
 using CE.Infrastructure.Import;
 using Dapper;
@@ -61,6 +62,26 @@ public class ImportTests(PostgresFixture pg)
         var bsr = bs.Rows.ToDictionary(x => x.Code);
         Console.WriteLine($"Bilanț 31.12.2025: active {bsr["TA"].Current}, capital+datorii {bsr["TP"].Current}, diferență {bsr["DIF"].Current}");
         Assert.Equal(bsr["TA"].Current - bsr["TP"].Current, bsr["DIF"].Current);
+
+        // repartizarea pe jurnale (D-067): tipul 1C confirmat de înregistrări; fiecare document într-un singur jurnal
+        var docs = await new DocumentJournal(t.Db, s).ListAsync(report.CompanyId, new DateOnly(1990, 1, 1), new DateOnly(2030, 12, 31), null);
+        var byJournal = docs.GroupBy(d => d.Journal).ToDictionary(g => g.Key, g => g.Count());
+        Console.WriteLine("Jurnale: " + string.Join(", ", byJournal.Select(kv => $"{kv.Key}={kv.Value}")));
+        Assert.Equal(1892, docs.Count);
+        Assert.Equal(docs.Count, docs.Select(d => d.Id).Distinct().Count());
+        Assert.Equal(855, byJournal[Journals.Sales]);        // ТовароТрансНакл: Dt 221 Ct 611
+        Assert.Equal(806, byJournal[Journals.Bank]);         // ОбработкаБанка: contul 242
+        Assert.Equal(13, byJournal[Journals.Purchases]);     // ПоступлениеТМЦ: credit 521
+        Assert.Equal(26, byJournal[Journals.Assets]);        // НачислениеИзносаОС
+        Assert.Equal(2, byJournal[Journals.Stock]);          // ВводВЭкплуатациюМБП
+        Assert.Equal(190, byJournal[Journals.Operations]);   // Операция 182 + ЗакрытиеКвартала 7 + TL13 1
+        Assert.False(byJournal.ContainsKey(Journals.Unclassified));
+        Assert.Equal(docs.Count, byJournal.Values.Sum());
+        var sale = docs.First(d => d.Journal == Journals.Sales);
+        Assert.False(string.IsNullOrEmpty(sale.Partner));   // clientul din analitica înregistrărilor
+        Assert.Contains(docs.Where(d => d.Journal == Journals.Sales), d => d.Series.Length > 0);   // seriile facturilor (ex. „EAA”)
+        var bankDoc = docs.First(d => d.Journal == Journals.Bank && d.Inflow > 0);
+        Assert.False(string.IsNullOrEmpty(bankDoc.MoneyAccount));
 
         // reimportul aceleiași firme este refuzat
         await Assert.ThrowsAsync<CE.Platform.Common.DomainException>(() => imp.ImportAsync(Folder));

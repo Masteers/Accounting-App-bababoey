@@ -48,11 +48,36 @@ public sealed class FormBuilder
         return p;
     }
 
+    /// <summary>Buton de bară de instrumente: pictogramă mică + text (textul „🖨 Tipărește” primește pictograma „print”).</summary>
     public static Button ToolButton(string text, string tip, Action onClick)
     {
-        var b = new Button { Content = text, Classes = { "tool" }, Focusable = false };
+        var (icon, label) = Icons.Split(text);
+        return Tool(icon, label, tip, onClick);
+    }
+
+    /// <summary>Buton doar cu pictogramă (ca în barele 1C); textul apare în indiciu.</summary>
+    public static Button IconButton(string icon, string tip, Action onClick) => Tool(icon, "", tip, onClick);
+
+    public static Button Tool(string? icon, string label, string tip, Action onClick)
+    {
+        object content = label;
+        if (icon is not null)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
+            sp.Children.Add(Icons.Get(icon));
+            if (label.Length > 0) sp.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+            content = sp;
+        }
+        var b = new Button { Content = content, Classes = { "tool" }, Focusable = false };
         ToolTip.SetTip(b, tip);
         b.Click += (_, _) => onClick();
         return b;
     }
+
+    /// <summary>Separator vertical între grupurile unei bare de instrumente.</summary>
+    public static Control ToolSeparator() => new Border
+    {
+        Width = 2, Margin = new Thickness(3, 2), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1, 0, 0, 0),
+        Background = Brushes.White,
+    };
 }

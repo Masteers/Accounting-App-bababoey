@@ -2,15 +2,15 @@
 
 Sistem de contabilitate–ERP inspirat din arhitectura și experiența de utilizare a **1C:Предприятие 7.7** (configurația moldovenească de contabilitate folosită în `../contabilitate 2012`), reconstruit pe tehnologii moderne.
 
-**Stare:** Etapele 0–9 finalizate (până la închiderea perioadei și situațiile financiare; TVA fără transmitere SFS/e-Factura) + importul din 1C 7.7 + executabile Windows/Linux. Etapa 10 — importul complet din 1C 7.7 (toate generațiile de configurație, istoric complet sau solduri la o dată). Prima firmă importată: Alexcon Service SRL.
+**Stare:** Etapele 0–10 finalizate + interfața în stilul 1C:Предприятие 7.7: documente pe module (Achiziții, Vânzări, Bancă, Casă, Operațiuni contabile, Gestiune), jurnale separate cu filtre și export, forme de tipar cu PDF. Import complet din 1C 7.7. Executabile Windows/Linux.
 
-**Instalare pentru utilizatori:** vezi [`docs/INSTALARE.md`](docs/INSTALARE.md). Executabilele: `./scripts/publish.sh` → `dist/`.
+**Instalare pentru utilizatori:** vezi [`docs/INSTALARE.md`](docs/INSTALARE.md). **Ghid de utilizare:** [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md). **Teste:** [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md). Executabilele: `./scripts/publish.sh` → `dist/`.
 
 ## Structura
 
 | Folder | Conținut |
 |---|---|
-| `docs/` | RESEARCH, ARCHITECTURE, DATABASE_SCHEMA, IMPLEMENTATION_PLAN, DECISIONS, QUESTIONS, PROGRESS, SOURCES |
+| `docs/` | DOCUMENTATION (ghid), TEST_REPORT, RESEARCH, ARCHITECTURE, DATABASE_SCHEMA, IMPLEMENTATION_PLAN, DECISIONS, QUESTIONS, PROGRESS, SOURCES, INSTALARE |
 | `research/metadata/` | Metadatele extrase din configurația 1C 7.7 (constante, nomenclatoare, documente, jurnale, enumerări, rapoarte, plan de conturi, subconto, harta postărilor) |
 | `research/companies/` | Inventarul bazelor și companiilor — **date confidențiale** |
 | `scripts/analysis/` | Scripturi read-only de analiză a bazelor 1C 7.7 |

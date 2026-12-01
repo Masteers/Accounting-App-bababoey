@@ -183,47 +183,122 @@ public static class Print
         Open($"Act verificare {a.Counterparty}", body);
     }
 
-    // ------------------------------------------------------------------ factură
+    // ------------------------------------------------------------------ documente de stoc (recepție / factură / transfer / casare / inventariere)
 
-    public static async Task SalesInvoiceAsync(Workspace ws, StockDocument d, IReadOnlyDictionary<Guid, CatalogItem> items)
+    /// <summary>
+    /// Forma de tipar a unui document de stoc, completată din datele documentului salvat:
+    /// număr, dată, părți, gestiune, valută, rânduri (denumire, UM, cantitate, preț, valoare, TVA), totaluri și persoanele responsabile.
+    /// </summary>
+    public static async Task<PrintDoc> StockDocAsync(Workspace ws, StockDocument d, IReadOnlyDictionary<Guid, CatalogItem> items)
     {
         var co = d.Header.CompanyId;
+        var type = d.Header.DocType;
         var company = await ws.Services.Companies.GetAsync(co);
-        CatalogItem? buyer = d.CounterpartyId is { } b ? await ws.Services.Catalogs.GetAsync(co, "counterparty", b) : null;
-        var banks = await ws.Services.Catalogs.ListAsync(co, "bank_account", false);
-        var bank = banks.FirstOrDefault();
         var r = await ResponsiblesAsync(ws, d.Header.DocDate);
-        string Party(string role, string? name, string? fiscal, string? vat, string? address, string? iban, string? bankName) => $"""
-            <td style="width:50%"><b>{role}:</b> {H(name)}<br>Cod fiscal: {H(fiscal)}{(vat is null ? "" : $"<br>Cod TVA: {H(vat)}")}<br>Adresa: {H(address)}
-            <br>IBAN: {H(iban)}<br>Banca: {H(bankName)}</td>
-            """;
+        async Task<CatalogItem?> Cat(string kind, Guid? id) => id is { } x ? await ws.Services.Catalogs.GetAsync(co, kind, x) : null;
+        var partner = await Cat("counterparty", d.CounterpartyId);
+        var wh = await Cat("accountable", d.WarehouseId);
+        var whTo = await Cat("accountable", d.WarehouseToId);
+        var contract = await Cat("contract", d.ContractId);
+        static string Party(CatalogItem? p) => p is null ? "" :
+            string.Join(", ", new[] { p["full_name"] as string ?? p.Base.Name, p["fiscal_code"] is string f ? $"cod fiscal {f}" : null,
+                p["vat_code"] is string v ? $"cod TVA {v}" : null, p["legal_address"] as string }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        static string Wh(CatalogItem? w) => w is null ? "" : w["responsible"] is string mol && mol.Length > 0 ? $"{w.Base.Name} (gestionar: {mol})" : w.Base.Name;
+        var own = string.Join(", ", new[] { company.FullName ?? company.Name, company.FiscalCode is { } cf ? $"cod fiscal {cf}" : null, company.LegalAddress }
+            .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+        var title = type switch
+        {
+            DocumentTypes.GoodsReceipt => "FACTURĂ DE ACHIZIȚIE (RECEPȚIA MĂRFURILOR)",
+            DocumentTypes.SalesInvoice => "FACTURĂ DE VÂNZARE",
+            DocumentTypes.StockTransfer => "TRANSFER ÎNTRE GESTIUNI",
+            DocumentTypes.StockWriteOff => "ACT DE CASARE A STOCURILOR",
+            _ => "LISTA DE INVENTARIERE",
+        };
+        var doc = new PrintDoc { Title = $"{title} nr. {d.Header.Number}", Subtitle = $"din {Fmt.Date(d.Header.DocDate)}" };
+        switch (type)
+        {
+            case DocumentTypes.GoodsReceipt:
+                doc.Info.Add(("Furnizor:", Party(partner)));
+                doc.Info.Add(("Beneficiar:", own));
+                if (d.PartnerDocNo is { Length: > 0 } pn) doc.Info.Add(("Factura furnizorului:", pn + (d.PartnerDocDate is { } pd ? $" din {Fmt.Date(pd)}" : "")));
+                doc.Info.Add(("Gestiunea (primitor):", Wh(wh)));
+                break;
+            case DocumentTypes.SalesInvoice:
+                doc.Info.Add(("Furnizor:", own));
+                doc.Info.Add(("Cumpărător:", Party(partner)));
+                if (d.FiscalInvoiceNo is { Length: > 0 } fn) doc.Info.Add(("Factura fiscală:", fn));
+                doc.Info.Add(("Gestiunea:", Wh(wh)));
+                break;
+            case DocumentTypes.StockTransfer:
+                doc.Info.Add(("Firma:", own));
+                doc.Info.Add(("Din gestiunea:", Wh(wh)));
+                doc.Info.Add(("În gestiunea:", Wh(whTo)));
+                break;
+            default:
+                doc.Info.Add(("Firma:", own));
+                doc.Info.Add(("Gestiunea:", Wh(wh)));
+                break;
+        }
+        if (contract is not null) doc.Info.Add(("Contract:", contract.Base.Name));
+        doc.Info.Add(("Valuta:", company.FunctionalCurrency));
+
+        var trade = type is DocumentTypes.GoodsReceipt or DocumentTypes.SalesInvoice;
+        var inv = type == DocumentTypes.InventoryCount;
+        var headers = new List<string> { "Nr.", "Denumirea", "UM" };
+        var weights = new List<double> { 28, 230, 40 };
+        if (inv) { headers.AddRange(["Scriptic", "Faptic", "Diferența", "Prețul", "Suma diferenței"]); weights.AddRange([65, 65, 65, 70, 80]); }
+        else if (trade) { headers.AddRange(["Cantitatea", "Prețul", "Valoarea fără TVA", "Cota TVA", "TVA", "Valoarea totală"]); weights.AddRange([65, 70, 85, 45, 70, 85]); }
+        else { headers.Add("Cantitatea"); weights.Add(80); }
+        var table = new PrintTable { Headers = headers, Weights = weights, Numeric = headers.Select((_, i) => i == 0 || i > 2).ToList() };
         var n = 0;
-        var rows = string.Concat(d.Lines.Select(l =>
+        foreach (var l in d.Lines)
         {
             var it = l.ItemId is { } id && items.TryGetValue(id, out var x) ? x : null;
-            return $"<tr><td class='num'>{++n}</td><td>{H(it?.Base.Name)}</td><td>{H(it?["unit"] as string)}</td><td class='num'>{Fmt.Qty(l.Quantity)}</td>" +
-                   $"<td class='num'>{l.Price:#,##0.00##}</td><td class='num'>{Money(l.Amount)}</td><td class='num'>{l.VatRate:0.##}%</td>" +
-                   $"<td class='num'>{Money(l.VatAmount)}</td><td class='num'>{Money(l.Amount + l.VatAmount)}</td></tr>";
-        }));
-        var body = $"""
-            <h1>FACTURĂ nr. {H(d.Header.Number)}</h1>
-            <p style="text-align:center">din {Fmt.Date(d.Header.DocDate)}</p>
-            <table class="plain"><tr>
-              {Party("Furnizor", company.FullName ?? company.Name, company.FiscalCode, company.VatCode, company.LegalAddress, bank?["iban"] as string, bank?["bank_name"] as string ?? bank?.Base.Name)}
-              {Party("Cumpărător", buyer?["full_name"] as string ?? buyer?.Base.Name, buyer?["fiscal_code"] as string, buyer?["vat_code"] as string,
-                     buyer?["legal_address"] as string, buyer?["iban"] as string, buyer?["bank_name"] as string)}
-            </tr></table>
-            <table style="margin-top:8px">
-              <tr><th>Nr</th><th>Denumirea</th><th>UM</th><th>Cantitatea</th><th>Prețul</th><th>Valoarea fără TVA</th><th>Cota TVA</th><th>TVA</th><th>Valoarea cu TVA</th></tr>
-              {rows}
-              <tr class="total"><td colspan="5">Total</td><td class="num">{Money(d.NetTotal)}</td><td></td><td class="num">{Money(d.VatTotal)}</td><td class="num">{Money(d.Total)}</td></tr>
-            </table>
-            <p>Total de plată: <b>{H(AmountInWords.Lei(d.Total))}</b></p>
-            <table class="sign"><tr><td>Conducător: <span class="line">{H(r.Director)}</span></td><td>Contabil-șef: <span class="line">{H(r.ChiefAccountant)}</span></td></tr>
-              <tr><td>A eliberat: <span class="line"></span></td><td>A primit: <span class="line"></span></td></tr></table>
-            <p class="small">Document intern de livrare. Factura fiscală se emite prin sistemul e-Factura al SFS (integrarea — Etapa 6).</p>
-            """;
-        Open($"Factura {d.Header.Number}", body);
+            var row = new List<string?> { (++n).ToString(), it?.Base.Name, it?["unit"] as string };
+            if (inv) row.AddRange([Fmt.Qty(l.QuantityBook), Fmt.Qty(l.Quantity), Fmt.Qty(l.Quantity - l.QuantityBook), Fmt.Price(l.Price), Fmt.MoneyZero(l.Amount)]);
+            else if (trade) row.AddRange([Fmt.Qty(l.Quantity), Fmt.Price(l.Price), Fmt.MoneyZero(l.Amount), l.VatExempt ? "scutit" : $"{l.VatRate:0.##}%",
+                Fmt.MoneyZero(l.VatAmount), Fmt.MoneyZero(l.Amount + l.VatAmount)]);
+            else row.Add(Fmt.Qty(l.Quantity));
+            table.Rows.Add(row);
+        }
+        var totalRow = new List<string?> { "", "Total", "" };
+        if (inv) totalRow.AddRange(["", "", "", "", Fmt.MoneyZero(d.NetTotal)]);
+        else if (trade) totalRow.AddRange([Fmt.Qty(d.Lines.Sum(l => l.Quantity)), "", Fmt.MoneyZero(d.NetTotal), "", Fmt.MoneyZero(d.VatTotal), Fmt.MoneyZero(d.Total)]);
+        else totalRow.Add(Fmt.Qty(d.Lines.Sum(l => l.Quantity)));
+        table.Rows.Add(totalRow);
+        table.TotalRows.Add(table.Rows.Count - 1);
+        doc.Table = table;
+        doc.Landscape = trade;
+
+        if (trade)
+        {
+            doc.Totals.Add(("Total fără TVA:", $"{Fmt.MoneyZero(d.NetTotal)} {company.FunctionalCurrency}"));
+            doc.Totals.Add(("TVA:", $"{Fmt.MoneyZero(d.VatTotal)} {company.FunctionalCurrency}"));
+            doc.Totals.Add(("Total:", $"{Fmt.MoneyZero(d.Total)} {company.FunctionalCurrency}"));
+            doc.Notes.Add($"Suma totală: {AmountInWords.Lei(d.Total)}.");
+        }
+        if (d.Header.Comment is { Length: > 0 } cm) doc.Notes.Add("Comentariu: " + cm);
+        if (type == DocumentTypes.SalesInvoice)
+            doc.Notes.Add("Document intern de livrare. Factura fiscală se emite prin sistemul e-Factura al SFS (integrarea nu este implementată).");
+
+        var mol = wh?["responsible"] as string;
+        switch (type)
+        {
+            case DocumentTypes.GoodsReceipt:
+                doc.Signatures.AddRange([("A predat (furnizorul)", null), ("A recepționat (gestionarul)", mol), ("Conducător", r.Director), ("Contabil-șef", r.ChiefAccountant)]);
+                break;
+            case DocumentTypes.SalesInvoice:
+                doc.Signatures.AddRange([("Conducător", r.Director), ("Contabil-șef", r.ChiefAccountant), ("A eliberat", mol), ("A primit", null)]);
+                break;
+            case DocumentTypes.StockTransfer:
+                doc.Signatures.AddRange([("A predat", mol), ("A primit", whTo?["responsible"] as string), ("Contabil-șef", r.ChiefAccountant)]);
+                break;
+            default:
+                doc.Signatures.AddRange([("Gestionar", mol), ("Comisia", null), ("Conducător", r.Director), ("Contabil-șef", r.ChiefAccountant)]);
+                break;
+        }
+        return doc;
     }
 
     // ------------------------------------------------------------------ orice tabel de raport

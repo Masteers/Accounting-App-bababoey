@@ -30,6 +30,7 @@ public sealed class MdiChild : Border
     private Rect? _restore;
 
     public MdiView View { get; }
+    public MdiHost Host => _host;
     public string? Key { get; }
     public bool IsMaximized => _restore is not null;
 
@@ -40,10 +41,10 @@ public sealed class MdiChild : Border
         Key = key;
         view.Frame = this;
 
-        BorderBrush = Brushes.DimGray;
-        BorderThickness = new Thickness(1);
-        Background = new SolidColorBrush(Color.Parse("#ECE9D8"));
-        BoxShadow = BoxShadows.Parse("2 2 6 0 #60000000");
+        // margine 3D de fereastră clasică (lumină sus-stânga, umbră jos-dreapta)
+        BorderBrush = new SolidColorBrush(Color.Parse("#404040"));
+        BorderThickness = new Thickness(0, 0, 1, 1);
+        Background = new SolidColorBrush(Color.Parse("#D4D0C8"));
         Width = view.DefaultSize.Width;
         Height = view.DefaultSize.Height;
         MinWidth = 220;
@@ -66,7 +67,7 @@ public sealed class MdiChild : Border
         Grid.SetColumn(maxButton, 1); titleGrid.Children.Add(maxButton);
         Grid.SetColumn(closeButton, 2); titleGrid.Children.Add(closeButton);
 
-        _titleBar = new Border { Height = 22, Background = InactiveTitle, Child = titleGrid };
+        _titleBar = new Border { Height = 18, Background = InactiveTitle, Child = titleGrid };
         _titleBar.PointerPressed += TitlePressed;
         _titleBar.PointerMoved += TitleMoved;
         _titleBar.PointerReleased += (_, e) => { _dragStart = null; e.Pointer.Capture(null); };
@@ -95,12 +96,14 @@ public sealed class MdiChild : Border
         grip.PointerReleased += (_, e) => { resizeStart = null; e.Pointer.Capture(null); };
 
         var body = new DockPanel();
+        var bevel = new Border { BorderBrush = Brushes.White, BorderThickness = new Thickness(1, 1, 0, 0) };
         DockPanel.SetDock(_titleBar, Dock.Top);
         body.Children.Add(_titleBar);
-        body.Children.Add(new Border { Padding = new Thickness(4), Child = view });
+        body.Children.Add(new Border { Padding = new Thickness(3), Child = view });
 
         var layers = new Panel();
-        layers.Children.Add(body);
+        bevel.Child = new Border { BorderBrush = new SolidColorBrush(Color.Parse("#808080")), BorderThickness = new Thickness(0, 0, 1, 1), Padding = new Thickness(2), Child = body };
+        layers.Children.Add(bevel);
         layers.Children.Add(grip);
         Child = layers;
 
@@ -113,7 +116,7 @@ public sealed class MdiChild : Border
         var b = new Button
         {
             Content = text, Width = 20, Height = 18, MinWidth = 0, Padding = new Thickness(0), Margin = new Thickness(1, 0),
-            FontSize = 10, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            FontSize = 9, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             Focusable = false,
         };
         ToolTip.SetTip(b, tip);

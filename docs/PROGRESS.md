@@ -1,5 +1,46 @@
 # PROGRESS
 
+## 2026-12-01 — Jurnalul general repartizat pe jurnale ✅
+
+Realizat:
+- **Analiza jurnalului general** din baza de lucru: toate documentele firmei importate erau „Document importat (1C 7.7)”, deci stăteau toate în jurnalul operațiilor contabile.
+- **Clasificator** (D-067): tipul de document 1C (inclusiv numele din generațiile vechi de configurație) → jurnal, confirmat de înregistrări; „Documente neclasificate” cu motivul. Nicio modificare a documentelor, nicio copie.
+- Pe datele reale (în teste și în baza de lucru): Alexcon 2019 — 1 892 de documente repartizate integral (vânzări, bancă, achiziții, mijloace fixe, gestiune, operații), 0 neclasificate; Alexcon 2013 — 476, 0 neclasificate; Tehmari — 37 879, din care 3 121 neclasificate cu motiv (casă fără 241, facturi primite fără 521/522). Raportul detaliat (confidențial): `research/companies/clasificare_jurnale_alexcon.md`.
+- **Coloane** №, Data, Serie, Număr în toate jurnalele (D-068); partenerul, contul bancar / casieria, încasarea și plata documentelor importate se iau din înregistrări; coloanele goale se ascund automat; filtrul de tip din documentele găsite.
+- **Raportul „Clasificarea documentelor pe jurnale”** (Service), cu controlul jurnal general = suma jurnalelor.
+- **Operațiuni → Contabilizarea documentelor necontabilizate** (luna de lucru) și **Închiderea perioadei**; **Rapoarte → Solduri bancare / Solduri de casă**.
+- Teste: clasificarea verificată pe importul real Alexcon (număr exact pe fiecare jurnal); test UI pentru raportul de clasificare.
+
+## 2026-12-01 — Reorganizarea documentelor și jurnalelor ✅
+
+Realizat:
+- **Documentele pe module** (meniul Documente): Achiziții, Vânzări, Bancă, Casă, Operațiuni contabile, Alte documente (gestiune), Mijloace fixe, Salarii; denumirile „Factură de achiziție” / „Factură de vânzare”.
+- **Jurnale distincte** cu coloanele cerute (D-064): achiziții și vânzări (Nr. document, Data, Furnizor/Client, Depozit, Valută, Total, Stare), bancă și casă (Nr., Data, Cont bancar/Casierie, Partener, Tip operațiune, Încasare, Plată, Valută, Stare), documente de gestiune (transferurile sunt aici), operații contabile, mijloace fixe, salarii, general. Pictograma stării în prima coloană; filtre pe tip, stare, partener, depozit; căutare; sortare corectă după dată și sumă; **export CSV**; **alegerea coloanelor**; autorul documentului.
+- **Nomenclatoare**: pictograma elementului în prima coloană, ordinea din meniu după modul de lucru, export și coloane.
+- **Formulare unitare**: firma, starea („Nou (nesalvat)” / „Necontabilizat” / „Contabilizat”), **responsabilul** (cine și când a introdus documentul), coloana **UM** în facturi, antetul pe două coloane încadrat corect.
+- **Bara modulelor** în ordinea Companii, Parteneri, Produse, Depozite | Achiziții, Vânzări, Bancă, Casă | Contabilitate | Rapoarte | Administrare.
+- **Corecții de logică** găsite de testul de scenariu: suma facturii de vânzare (D-065, migrarea 0015), partenerul în jurnalul de casă.
+- **Test nou de scenariu contabil complet** (achiziție → vânzare → bancă → casă → solduri → jurnale → anulare/recontabilizare → erori) și test UI extins; vezi `docs/TEST_REPORT.md`.
+- Documentație nouă: `docs/DOCUMENTATION.md` (ghid de utilizare), `docs/TEST_REPORT.md`; `DATABASE_SCHEMA.md` descrie acum schema implementată.
+- Teste: 62 de integrare + 11 UI (toate trec).
+
+Rămase: retururile și corecțiile de facturi nu au documente dedicate (configurația 1C nu le are — D-066, Q-15); declarația TVA / e-Factura (D-039); editarea în celulele tabelului documentului; capturile 1C descrise în cerință nu au fost primite (Q-14).
+
+## 2026-12-01 — Interfața în stilul 1C:Предприятие 7.7 ✅
+
+Realizat:
+- **Aspect clasic Windows** pentru toată aplicația (D-058): suprafață gri, butoane și ferestre cu margini 3D, font Tahoma, tabele dense cu antet gri, selecție albastru închis; ferestrele interioare au bară de titlu în degrade și margine în relief.
+- **Pictograme mici** desenate vectorial (nu resurse 1C) pe toate barele de instrumente și în meniuri.
+- **Meniul principal în ordinea 1C** (D-059): Fișier, Acțiuni, Operațiuni, Nomenclatoare, Documente, Jurnale, Rapoarte, Service, Ferestre, Ajutor. Meniul **Acțiuni** și bara **Standard** lucrează pe fereastra activă (Nou, Copiază, Modifică, Marchează pentru ștergere, Actualizează, Caută, Tipărește); taste Ins, F9, F2, Del, F5, Ctrl+F, Ctrl+P.
+- **Bara ferestrelor** jos (câte un buton pentru fiecare fereastră deschisă) și bara de stare cu utilizatorul, firma, data de lucru și starea perioadei.
+- **Nomenclatoare** (modelul „Справочник: Склады”): bară de pictograme, meniu contextual (clic dreapta), căutare, copiere (F9), tipărirea listei; butoanele de jos **Solduri** (gestiuni, mărfuri, materiale → situația stocurilor filtrată) și **Închide**; la parteneri **Act de verificare**. Gestiunile au acum tipul, persoana responsabilă și adresa (migrarea 0014, D-062).
+- **Jurnale pe categorii** (D-060): general, achiziții, vânzări, banca, casa, transferuri, documente de gestiune, mijloace fixe, salarii, operații contabile — fiecare cu documentele lui, coloane de partener/gestiune unde au sens, căutare, filtrul „Doar necontabilizate”, document nou, **copiere** (D-063), deschidere la dublu-clic, marcare pentru ștergere, contabilizare / anulare, storno, tipărire.
+- **Formularele de document**: titlu în stil 1C („Factură (livrare) nr. … din …”), antet pe două coloane la documentele de stoc, **Comentariu** la toate documentele, butoanele Salvează / Tipărește / OK / Contabilizează / Închide.
+- **Forme de tipar cu PDF** (D-061): recepția mărfurilor (factura de achiziție), factura, transferul, casarea și inventarierea se completează din documentul salvat (număr, dată, părți, gestiune și gestionar, valută, rânduri, totaluri, suma în litere, semnături) și se deschid într-o fereastră de previzualizare cu **Tipărește** și **Salvează PDF**; la fel orice listă sau raport.
+- Teste: 61 de integrare + 11 UI (toate trec). Capturi noi: 33–36 în `docs/screenshots/`.
+
+Limitări: imaginile primite nu sunt cele descrise în instrucțiune (Q-14); declarația și factura fiscală oficială rămân neimplementate (D-039); bara de instrumente nu se poate încă rearanja de utilizator.
+
 ## 2026-12-01 — Etapa 10: Import complet din 1C 7.7 ✅
 
 Realizat:

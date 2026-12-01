@@ -123,9 +123,12 @@ internal static class PostingEngine
         }
         await c.ExecuteAsync("select acc.apply_document_turnover(@documentId, 1)", new { documentId }, tx);
         if (handler is IPostingCheck check) await check.CheckAsync(c, tx, h.ToHeader());
+        // suma documentului: cea calculată de document (factura = valoarea cu TVA, nu și costul descărcat);
+        // doar documentele fără sumă proprie (închideri, calcule) primesc suma înregistrărilor
         var total = lines.Sum(l => l.Amount);
         await c.ExecuteAsync("""
-            update doc.document set status='posted', total=@total, posted_at=now(), posted_by=@uid where id=@documentId
+            update doc.document set status='posted', total = case when total = 0 then @total else total end, posted_at=now(), posted_by=@uid
+             where id=@documentId
             """, new { documentId, total, uid = user.Id }, tx);
         await Audit.WriteAsync(c, tx, user.Id, companyId, "post", "document", documentId.ToString(), null,
             new { document = Describe(h), entries = lines.Count, total }, session.ClientInfo);
