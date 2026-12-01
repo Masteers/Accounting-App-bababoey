@@ -298,9 +298,31 @@ public sealed class DocumentJournalView : ReportViewBase<DocumentJournalView.Row
         return Task.CompletedTask;
     }
 
-    /// <summary>Copiere (1C: „Копировать”): document nou, necontabilizat, cu aceleași date, în data de lucru.</summary>
+    /// <summary>
+    /// Copiere (1C: „Копировать”): document nou, necontabilizat, cu aceleași date, în data de lucru.
+    /// Cu mai multe rânduri selectate (Ctrl/Shift + clic), se creează câte o copie salvată pentru fiecare.
+    /// </summary>
     protected override async Task CopyAsync(Row r)
     {
+        var selected = Grid.SelectedItems.OfType<Row>().ToList();
+        if (selected.Count > 1)
+        {
+            var copyable = selected.Where(x => x.Item.DocType != DocumentTypes.Import1C).ToList();
+            if (copyable.Count == 0) { await Dialogs.InfoAsync(OwnerWindow, "Documentele importate din 1C nu se copiază."); return; }
+            if (!await Dialogs.ConfirmAsync(OwnerWindow, $"Creați {copyable.Count} copii necontabilizate, datate {Fmt.Date(Ws.Services.Session.WorkingDate)}?" +
+                    (copyable.Count < selected.Count ? $"\n({selected.Count - copyable.Count} documente importate din 1C se sar.)" : ""))) return;
+            var ok = 0;
+            var errors = new List<string>();
+            foreach (var x in copyable)
+            {
+                try { await DocumentForms.SaveCopyAsync(Ws, x.Id, x.Item.DocType); ok++; }
+                catch (Exception ex) { errors.Add($"nr. {x.Number}: {ex.Message}"); }
+            }
+            Ws.NotifyDocumentsChanged();
+            await ReloadAsync();
+            await Dialogs.InfoAsync(OwnerWindow, $"Copii create: {ok}." + (errors.Count > 0 ? "\nErori:\n" + string.Join("\n", errors) : ""));
+            return;
+        }
         if (r.Item.DocType == DocumentTypes.Import1C) { await Dialogs.InfoAsync(OwnerWindow, "Documentele importate din 1C nu se copiază."); return; }
         await DocumentForms.OpenCopyAsync(Ws, r.Id, r.Item.DocType);
     }

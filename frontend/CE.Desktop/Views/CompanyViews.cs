@@ -18,9 +18,14 @@ public sealed class CompanyListView : ListViewBase<CompanyListItem>
     public CompanyListView(Workspace ws)
     {
         _ws = ws;
-        Title = "Firme";
+        Title = "Organizații (firme)";
         AddStandardButtons(CanEdit);
         Toolbar.Children.Add(FormBuilder.ToolButton("✔ Firmă curentă", "Face firma selectată firmă curentă", () => _ = RunAsync(SelectCurrentAsync)));
+        if (CanEdit)
+        {
+            Toolbar.Children.Add(FormBuilder.ToolButton("🔒 Activă / inactivă", "Activează sau dezactivează firma selectată", () => _ = RunAsync(ToggleActiveAsync)));
+        }
+        Toolbar.Children.Add(FormBuilder.ToolButton("🗂 Documentele firmei", "Jurnalul general al firmei selectate", () => _ = RunAsync(OpenDocumentsAsync)));
         Toolbar.Children.Add(_showDeleted);
         _showDeleted.IsCheckedChanged += async (_, _) => await RunAsync(ReloadAsync);
 
@@ -30,12 +35,52 @@ public sealed class CompanyListView : ListViewBase<CompanyListItem>
         Grid.Columns.Add(new DataGridTextColumn { Header = "Cod fiscal (IDNO)", Binding = new Binding(nameof(CompanyListItem.FiscalCode)), Width = new DataGridLength(130) });
         Grid.Columns.Add(new DataGridTextColumn { Header = "Cod TVA", Binding = new Binding(nameof(CompanyListItem.VatCode)), Width = new DataGridLength(90) });
         Grid.Columns.Add(new DataGridCheckBoxColumn { Header = "Plătitor TVA", Binding = new Binding(nameof(CompanyListItem.IsVatPayer)), Width = new DataGridLength(90) });
+        Grid.Columns.Add(new DataGridCheckBoxColumn { Header = "Activă", Binding = new Binding(nameof(CompanyListItem.IsActive)), Width = new DataGridLength(60) });
+        Grid.Columns.Add(new DataGridTextColumn { Header = "Regim fiscal", Binding = new Binding(nameof(CompanyListItem.TaxRegime)) { Converter = RegimeConverter.Instance }, Width = new DataGridLength(200) });
 
         ws.CompaniesChanged += async (_, _) => await RunAsync(ReloadAsync);
     }
 
-    public override Size DefaultSize => new(760, 420);
+    public override Size DefaultSize => new(1000, 440);
     protected override bool CanEdit => _ws.Services.Session.Can(Permissions.EditCompanies);
+    protected override bool SupportsCopy => true;
+
+    /// <summary>Duplicare (F9): firmă nouă cu configurația celei selectate, fără cod fiscal, documente sau solduri.</summary>
+    protected override async Task CopyAsync(CompanyListItem item)
+    {
+        var name = await Dialogs.PromptAsync(OwnerWindow, "Duplicarea firmei",
+            $"Denumirea firmei noi (se preiau rechizitele și configurația lui „{item.Name}”; codul fiscal, documentele și soldurile NU se copiază):", item.Name + " (copie)");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var created = await _ws.Services.Companies.DuplicateAsync(item.Id, name.Trim());
+        _ws.NotifyCompaniesChanged();
+        _ws.Host.Open(new CompanyFormView(_ws, created), "company:" + created.Id);
+    }
+
+    private async Task ToggleActiveAsync()
+    {
+        if (Selected is not { } s) return;
+        var c = await _ws.Services.Companies.GetAsync(s.Id);
+        if (!await Dialogs.ConfirmAsync(OwnerWindow, c.IsActive ? $"Dezactivați firma „{c.Name}”? (datele rămân; firma nu mai apare ca activă)" : $"Activați firma „{c.Name}”?")) return;
+        c.IsActive = !c.IsActive;
+        await _ws.Services.Companies.SaveAsync(c);
+        _ws.NotifyCompaniesChanged();
+    }
+
+    private Task OpenDocumentsAsync()
+    {
+        if (Selected is not { } s) return Task.CompletedTask;
+        if (_ws.Services.Session.CompanyId != s.Id) _ws.Services.Session.SelectCompany(s.Id, s.Name);
+        _ws.Host.Open(new DocumentJournalView(_ws, JournalDef.General));
+        return Task.CompletedTask;
+    }
+
+    private sealed class RegimeConverter : Avalonia.Data.Converters.IValueConverter
+    {
+        public static readonly RegimeConverter Instance = new();
+        public object? Convert(object? v, Type t, object? p, System.Globalization.CultureInfo c) =>
+            Company.TaxRegimes.FirstOrDefault(r => r.Code == v as string).Name ?? v;
+        public object? ConvertBack(object? v, Type t, object? p, System.Globalization.CultureInfo c) => throw new NotSupportedException();
+    }
     protected override Func<CompanyListItem, object>? KeyOf => c => c.Id;
 
     protected override Task<IReadOnlyList<CompanyListItem>> LoadAsync() =>
@@ -102,6 +147,14 @@ public sealed class CompanyFormView : MdiView
     private readonly TextBox _email = FormBuilder.Text(200);
     private readonly TextBox _inspectorate = FormBuilder.Text(200);
     private readonly TextBox _currency = FormBuilder.Text(3);
+    private readonly TextBox _country = FormBuilder.Text(2, "MD");
+    private readonly TextBox _locality = FormBuilder.Text(200);
+    private readonly TextBox _cuatm = FormBuilder.Text(4, "4 cifre");
+    private readonly TextBox _caem = FormBuilder.Text(20);
+    private readonly TextBox _cnas = FormBuilder.Text(20);
+    private readonly CalendarDatePicker _regDate = new() { SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "dd.MM.yyyy", Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly CheckBox _active = new() { Content = "Firmă activă" };
+    private readonly ComboBox _regime = new() { Width = 420, HorizontalAlignment = HorizontalAlignment.Left, ItemsSource = Company.TaxRegimes.Select(r => r.Name).ToList() };
 
     private readonly TextBox _director = FormBuilder.Text(200);
     private readonly TextBox _chiefAccountant = FormBuilder.Text(200);
@@ -126,11 +179,25 @@ public sealed class CompanyFormView : MdiView
             .Row("Cod TVA:", _vatCode)
             .Row("", _isVatPayer)
             .Row("Adresa juridică:", _legalAddress)
-            .Row("Adresa poștală:", _postalAddress)
+            .Row("Adresa fizică (poștală):", _postalAddress)
+            .Row("Țara (cod ISO):", _country)
+            .Row("Localitatea:", _locality)
             .Row("Telefon:", _phone)
             .Row("E-mail:", _email)
-            .Row("Inspectoratul fiscal:", _inspectorate)
+            .Row("Data înregistrării:", _regDate)
             .Row("Moneda funcțională:", _currency)
+            .Row("", _active)
+            .Build();
+
+        var fiscal = new FormBuilder()
+            .Row("Regimul fiscal:", _regime)
+            .Row("Inspectoratul fiscal (SFS):", _inspectorate)
+            .Row("Codul localității (CUATM):", _cuatm)
+            .Row("Genul principal de activitate (CAEM):", _caem)
+            .Row("Codul CNAS:", _cnas)
+            .Row("", new TextBlock { Foreground = Avalonia.Media.Brushes.DimGray, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 460,
+                Text = "Codurile CUATM, CAEM și CNAS apar în antetul declarațiilor (IPC21, VEN12). Regimul fiscal decide ce declarații sunt obligatorii " +
+                       "(ex. ISAPTI17 doar pentru rezidenții parcurilor IT). Conturile bancare ale firmei: Nomenclatoare → Conturi bancare ale firmei." })
             .Build();
 
         var resp = new FormBuilder()
@@ -147,6 +214,7 @@ public sealed class CompanyFormView : MdiView
             ItemsSource = new[]
             {
                 new TabItem { Header = "Rechizite", Content = new ScrollViewer { Content = main } },
+                new TabItem { Header = "Date fiscale", Content = new ScrollViewer { Content = fiscal } },
                 new TabItem { Header = "Responsabili", Content = new ScrollViewer { Content = resp } },
             },
         };
@@ -166,7 +234,8 @@ public sealed class CompanyFormView : MdiView
         Content = dock;
 
         Fill();
-        foreach (var tb in new[] { _name, _fullName, _fiscalCode, _vatCode, _legalAddress, _postalAddress, _phone, _email, _inspectorate, _currency, _director, _chiefAccountant, _cashier })
+        foreach (var tb in new[] { _name, _fullName, _fiscalCode, _vatCode, _legalAddress, _postalAddress, _phone, _email, _inspectorate, _currency, _director, _chiefAccountant, _cashier,
+                     _country, _locality, _cuatm, _caem, _cnas })
             tb.IsReadOnly = !canEdit;
         _isVatPayer.IsEnabled = canEdit;
         _legalForm.IsEnabled = canEdit;
@@ -180,11 +249,12 @@ public sealed class CompanyFormView : MdiView
         _name.Text, _fullName.Text, _legalForm.SelectedItem as string, _fiscalCode.Text, _vatCode.Text, _isVatPayer.IsChecked.ToString(),
         _legalAddress.Text, _postalAddress.Text, _phone.Text, _email.Text, _inspectorate.Text, _currency.Text,
         _director.Text, _chiefAccountant.Text, _cashier.Text,
+        _country.Text, _locality.Text, _cuatm.Text, _caem.Text, _cnas.Text, _regDate.SelectedDate?.ToString("yyyy-MM-dd"), _active.IsChecked.ToString(), _regime.SelectedIndex.ToString(),
     }.Select(Norm));
 
     private bool IsDirty => Snapshot() != _savedSnapshot;
 
-    public override Size DefaultSize => new(600, 480);
+    public override Size DefaultSize => new(680, 560);
 
     private void UpdateTitle() => Title = _company.IsNew ? "Firmă: (nouă)" : $"Firmă: {_company.Name}";
 
@@ -202,6 +272,14 @@ public sealed class CompanyFormView : MdiView
         _email.Text = _company.Email;
         _inspectorate.Text = _company.TaxInspectorate;
         _currency.Text = _company.FunctionalCurrency;
+        _country.Text = _company.Country;
+        _locality.Text = _company.Locality;
+        _cuatm.Text = _company.Cuatm;
+        _caem.Text = _company.Caem;
+        _cnas.Text = _company.CnasCode;
+        _regDate.SelectedDate = _company.RegistrationDate?.ToDateTime(TimeOnly.MinValue);
+        _active.IsChecked = _company.IsActive;
+        _regime.SelectedIndex = Math.Max(0, Array.FindIndex(Company.TaxRegimes, r => r.Code == _company.TaxRegime));
         _validFrom.SelectedDate = _ws.Services.Session.WorkingDate.ToDateTime(TimeOnly.MinValue);
         UpdateTitle();
     }
@@ -248,6 +326,14 @@ public sealed class CompanyFormView : MdiView
         c.Email = _email.Text;
         c.TaxInspectorate = _inspectorate.Text;
         c.FunctionalCurrency = _currency.Text ?? "";
+        c.Country = _country.Text ?? "MD";
+        c.Locality = _locality.Text;
+        c.Cuatm = _cuatm.Text;
+        c.Caem = _caem.Text;
+        c.CnasCode = _cnas.Text;
+        c.RegistrationDate = _regDate.SelectedDate is { } rd ? DateOnly.FromDateTime(rd) : null;
+        c.IsActive = _active.IsChecked == true;
+        c.TaxRegime = Company.TaxRegimes[Math.Max(0, _regime.SelectedIndex)].Code;
         try
         {
             var key = _company.IsNew ? null : "company:" + _company.Id;

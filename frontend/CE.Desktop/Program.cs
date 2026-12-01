@@ -16,6 +16,7 @@ internal static class Program
         try
         {
             if (args.Length > 0 && args[0] == "--import-1c") return Services.Cli.Import1C(args);
+            if (args.Length > 0 && args[0] == "--mcp") return Services.Cli.Mcp(args);
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         catch (Exception e)

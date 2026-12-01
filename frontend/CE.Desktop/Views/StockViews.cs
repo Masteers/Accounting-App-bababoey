@@ -5,6 +5,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using CE.Application;
+using CE.Desktop.Mdi;
+using CE.Platform.Common;
 using CE.Desktop.Ui;
 using CE.Platform.Accounting;
 using CE.Platform.Catalogs;
@@ -15,7 +17,21 @@ namespace CE.Desktop.Views;
 /// <summary>Formular comun pentru recepție, factură, transfer, casare și inventariere (câmpurile depind de tip).</summary>
 public sealed class StockDocView : DocFormBase
 {
-    public sealed record LineRow(int No, string Item, string Unit, string? Account, string Qty, string Book, string Price, string Amount, string Rate, string Vat, string Total);
+    /// <summary>Rândul tabelului; cantitatea, prețul și cota TVA se editează direct în celulă (ca în tabelele documentelor 1C).</summary>
+    public sealed class LineRow(int no, string item, string unit, string? account, string qty, string book, string price, string amount, string rate, string vat, string total)
+    {
+        public int No { get; } = no;
+        public string Item { get; } = item;
+        public string Unit { get; } = unit;
+        public string? Account { get; } = account;
+        public string Qty { get; set; } = qty;
+        public string Book { get; } = book;
+        public string Price { get; set; } = price;
+        public string Amount { get; } = amount;
+        public string Rate { get; set; } = rate;
+        public string Vat { get; } = vat;
+        public string Total { get; } = total;
+    }
 
     private StockDocument _doc;
     private readonly string _type;
@@ -31,7 +47,8 @@ public sealed class StockDocView : DocFormBase
     private readonly CheckBox _exempt = new() { Content = "Scutit de TVA" };
     private readonly Grid _head;   // două coloane
 
-    private readonly DataGrid _grid = new() { AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single, CanUserSortColumns = false, MinHeight = 140 };
+    private readonly DataGrid _grid = new() { AutoGenerateColumns = false, IsReadOnly = false, SelectionMode = DataGridSelectionMode.Single, CanUserSortColumns = false, MinHeight = 140 };
+    private readonly TextBlock _partnerInfo = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Avalonia.Media.Brushes.DimGray };
     private ComboBox _item = new(), _account = new(), _revenue = new(), _cost = new();
     private readonly TextBox _qty = Num(), _price = Num(), _rate = Num(90);
     private readonly TextBlock _book = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 90 };
@@ -52,7 +69,7 @@ public sealed class StockDocView : DocFormBase
         var g = new FormBuilder();
         if (Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice))
         {
-            f.Row(Is(DocumentTypes.GoodsReceipt) ? "Furnizor:" : "Cumpărător:", _partner).Row("Contract:", _contract);
+            f.Row(Is(DocumentTypes.GoodsReceipt) ? "Furnizor:" : "Cumpărător:", _partner).Row("", _partnerInfo).Row("Contract:", _contract);
             f.Row("Cont de decontări:", _settle).Row("Cont TVA:", _vatAcc);
         }
         else f.Row(Is(DocumentTypes.GoodsReceipt) ? "Gestiunea (primitor):" : "Gestiunea:", _wh);
@@ -79,12 +96,37 @@ public sealed class StockDocView : DocFormBase
         if (Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice)) cols.AddRange([("TVA %", "Rate", 55, true), ("TVA", "Vat", 90, true), ("Total", "Total", 105, true)]);
         foreach (var (h, p, w, num) in cols)
         {
-            var c = new DataGridTextColumn { Header = h, Binding = new Avalonia.Data.Binding(p), Width = w == 0 ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(w) };
+            var c = new DataGridTextColumn
+            {
+                Header = h, Binding = new Avalonia.Data.Binding(p) { Mode = Avalonia.Data.BindingMode.TwoWay },
+                Width = w == 0 ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(w),
+                IsReadOnly = p is not ("Qty" or "Price" or "Rate"),   // celule editabile: cantitatea, prețul, cota TVA
+            };
             if (num) c.CellStyleClasses.Add("num");
             if (w == 0) c.MinWidth = 180;
             _grid.Columns.Add(c);
         }
         _grid.SelectionChanged += (_, _) => FillEditor();
+        _grid.CellEditEnded += (_, e) =>
+        {
+            if (e.EditAction != DataGridEditAction.Commit || e.Row.DataContext is not LineRow r || r.No - 1 >= _doc.Lines.Count) return;
+            var l = _doc.Lines[r.No - 1];
+            var q = Fmt.Parse(r.Qty); var pr = Fmt.Parse(r.Price); var rt = r.Rate.Trim().Equals("scutit", StringComparison.OrdinalIgnoreCase) ? 0m : Fmt.Parse(r.Rate);
+            if (q is null || pr is null || rt is null) { Error.Text = "Număr incorect în tabel."; }
+            else
+            {
+                Error.Text = "";
+                l.Quantity = q.Value; l.Price = pr.Value;
+                if (!r.Rate.Trim().Equals("scutit", StringComparison.OrdinalIgnoreCase)) { l.VatRate = rt.Value; l.VatExempt = false; }
+            }
+            var idx = r.No - 1;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                Filling = true;
+                try { Refresh(idx); } finally { Filling = false; }
+                FillEditor();
+            });
+        };
         _grid.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.Insert) { AddLine(); e.Handled = true; }
@@ -94,6 +136,23 @@ public sealed class StockDocView : DocFormBase
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         bar.Children.Add(FormBuilder.ToolButton("➕ Rând", "Rând nou (Ins)", AddLine));
         bar.Children.Add(FormBuilder.ToolButton("✖ Șterge rândul", "Șterge rândul (Del)", DeleteLine));
+        if (ws.Services.Session.Can(Permissions.EditAnalytics))
+        {
+            // „Создать новый”: elementul nou se creează fără a închide documentul și se pune direct în el
+            var create = new Button { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, Children = { Icons.Get("newGroup"), new TextBlock { Text = "Creează nou ▾", VerticalAlignment = VerticalAlignment.Center } } },
+                Classes = { "tool" }, Focusable = false };
+            var menu = new MenuFlyout();
+            void M(string text, string kind) { var mi = new MenuItem { Header = text }; mi.Click += (_, _) => CreateNew(kind); menu.Items.Add(mi); }
+            M("Marfă / serviciu (în rândul curent)", "item");
+            M("Material (în rândul curent)", "material");
+            if (Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice)) { M(Is(DocumentTypes.GoodsReceipt) ? "Furnizor" : "Client", "counterparty"); M("Contract", "contract"); }
+            M("Depozit (gestiune)", "accountable");
+            M("Unitate de măsură", "unit");
+            create.Flyout = menu;
+            ToolTip.SetTip(create, "Creează un element nou în nomenclator, fără a închide documentul");
+            bar.Children.Add(FormBuilder.ToolSeparator());
+            bar.Children.Add(create);
+        }
         if (Is(DocumentTypes.InventoryCount))
             bar.Children.Add(FormBuilder.ToolButton("⇩ Completează din sold", "Toate articolele cu sold în gestiune; cantitatea faptică = scriptică", () => _ = GuardAsync(FillFromBalanceAsync)));
 
@@ -155,6 +214,7 @@ public sealed class StockDocView : DocFormBase
         Swap(_head, ref _corr, Pickers.AccountBox(Is(DocumentTypes.InventoryCount) ? AccountFilters.Leaves(_all, "612", "622") : postable, false, 330));
         Swap(_head, ref _shortage, Pickers.AccountBox(AccountFilters.Leaves(_all, "714", "713", "712"), false, 330));
         _wh.SelectionChanged += (_, _) => UpdateBook();
+        _partner.SelectionChanged += (_, _) => _ = ShowPartnerInfoAsync();
 
         var itemChoices = new List<AnalyticChoice> { new(null) };
         itemChoices.AddRange(_items.Values.OrderBy(i => i.Base.Name).Select(i => new AnalyticChoice(i.Base)));
@@ -252,7 +312,10 @@ public sealed class StockDocView : DocFormBase
         _doc.Recalculate();
         _totals.Text = Is(DocumentTypes.StockTransfer, DocumentTypes.StockWriteOff) ? $"Rânduri: {_doc.Lines.Count}   (costul se calculează la contabilizare, la cost mediu ponderat)"
             : Is(DocumentTypes.InventoryCount) ? $"Diferențe evaluate: {Fmt.MoneyZero(_doc.NetTotal)} (lipsurile se evaluează la cost mediu la contabilizare)"
-            : $"Suma fără TVA: {Fmt.MoneyZero(_doc.NetTotal)}   TVA: {Fmt.MoneyZero(_doc.VatTotal)}   Total: {Fmt.MoneyZero(_doc.Total)}";
+            : $"Suma fără TVA: {Fmt.MoneyZero(_doc.NetTotal)}   TVA: {Fmt.MoneyZero(_doc.VatTotal)}   Total: {Fmt.MoneyZero(_doc.Total)}" +
+              (_doc.VatByRate() is { Count: > 0 } br
+                  ? "\n" + string.Join("    ", br.Select(v => v.Exempt ? $"Scutit de TVA: {Fmt.MoneyZero(v.Base)}" : $"Bază TVA {v.Label}: {Fmt.MoneyZero(v.Base)}  TVA {v.Label}: {Fmt.MoneyZero(v.Vat)}"))
+                  : "");
         _words.Text = Is(DocumentTypes.GoodsReceipt, DocumentTypes.SalesInvoice) && _doc.Total > 0 ? CE.Platform.Common.AmountInWords.Lei(_doc.Total) : "";
     }
 
@@ -335,6 +398,59 @@ public sealed class StockDocView : DocFormBase
         Filling = true;
         try { Refresh(0); } finally { Filling = false; }
         FillEditor();
+    }
+
+    /// <summary>Creează un element nou în nomenclator și îl pune în document (articolul — în rândul curent).</summary>
+    private void CreateNew(string kind)
+    {
+        var def = CatalogRegistry.Get(kind);
+        var form = new CatalogFormView(Ws, def, new CatalogItem { Base = new AnalyticItem { KindCode = kind } });
+        form.Saved += (_, saved) => _ = GuardAsync(async () =>
+        {
+            var co = Header.CompanyId;
+            switch (kind)
+            {
+                case "item" or "material":
+                    var items = await Ws.Services.Catalogs.ListAsync(co, "item", false);
+                    var mats = await Ws.Services.Catalogs.ListAsync(co, "material", false);
+                    _items = items.Concat(mats).ToDictionary(i => i.Base.Id);
+                    _itemKind = items.ToDictionary(i => i.Base.Id, _ => "item").Concat(mats.ToDictionary(i => i.Base.Id, _ => "material")).ToDictionary(k => k.Key, k => k.Value);
+                    var choices = new List<AnalyticChoice> { new(null) };
+                    choices.AddRange(_items.Values.OrderBy(i => i.Base.Name).Select(i => new AnalyticChoice(i.Base)));
+                    Filling = true;
+                    try { _item.ItemsSource = choices; } finally { Filling = false; }
+                    if (Current is { ItemId: not null }) AddLine();
+                    _item.SelectAnalytic(saved.Base.Id);   // declanșează completarea contului, prețului și cotei TVA
+                    break;
+                case "counterparty":
+                    Swap(_head, ref _partner, AccountFilters.AnalyticBox(await Ws.AnalyticsAsync("counterparty"), 360));
+                    _partner.SelectionChanged += (_, _) => _ = ShowPartnerInfoAsync();
+                    _partner.SelectAnalytic(saved.Base.Id);
+                    break;
+                case "contract":
+                    Swap(_head, ref _contract, AccountFilters.AnalyticBox(await Ws.AnalyticsAsync("contract"), 360));
+                    _contract.SelectAnalytic(saved.Base.Id);
+                    break;
+                case "accountable":
+                    Swap(_head, ref _wh, AccountFilters.AnalyticBox(await Ws.AnalyticsAsync("accountable"), 300));
+                    _wh.SelectionChanged += (_, _) => UpdateBook();
+                    _wh.SelectAnalytic(saved.Base.Id);
+                    break;
+            }
+        });
+        Ws.Host.Open(form);
+    }
+
+    /// <summary>Codul fiscal și codul TVA ale partenerului, sub numele lui (ca în antetul facturii).</summary>
+    private async Task ShowPartnerInfoAsync()
+    {
+        if (_partner.AnalyticId() is not { } id) { _partnerInfo.Text = ""; return; }
+        try
+        {
+            var p = await Ws.Services.Catalogs.GetAsync(Header.CompanyId, "counterparty", id);
+            _partnerInfo.Text = $"Cod fiscal: {p["fiscal_code"] as string ?? "—"}   Cod TVA: {p["vat_code"] as string ?? "—"}";
+        }
+        catch { _partnerInfo.Text = ""; }
     }
 
     private void AddLine()

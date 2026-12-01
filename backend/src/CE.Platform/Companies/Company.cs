@@ -18,6 +18,17 @@ public sealed class Company
     public string? Email { get; set; }
     public string? TaxInspectorate { get; set; }
     public string FunctionalCurrency { get; set; } = "MDL";
+    public string Country { get; set; } = "MD";
+    public string? Locality { get; set; }
+    /// <summary>Codul localității (CUATM, 4 cifre) — cerut în IPC21.</summary>
+    public string? Cuatm { get; set; }
+    /// <summary>Genul principal de activitate (CAEM).</summary>
+    public string? Caem { get; set; }
+    public string? CnasCode { get; set; }
+    public DateOnly? RegistrationDate { get; set; }
+    public bool IsActive { get; set; } = true;
+    /// <summary>Regimul fiscal: general, it_park (rezident parc IT), single_tax (impozit unic), individual, other.</summary>
+    public string TaxRegime { get; set; } = "general";
     public bool IsMarkedDeleted { get; set; }
     public int RowVersion { get; set; }
 
@@ -38,6 +49,12 @@ public sealed class Company
         Phone = Clean(Phone);
         Email = Clean(Email);
         TaxInspectorate = Clean(TaxInspectorate);
+        Country = (Country ?? "MD").Trim().ToUpperInvariant();
+        Locality = Clean(Locality);
+        Cuatm = Clean(Cuatm);
+        Caem = Clean(Caem);
+        CnasCode = Clean(CnasCode);
+        TaxRegime = string.IsNullOrWhiteSpace(TaxRegime) ? "general" : TaxRegime.Trim();
         FunctionalCurrency = (FunctionalCurrency ?? "").Trim().ToUpperInvariant();
     }
 
@@ -54,6 +71,14 @@ public sealed class Company
             errors.Add("Pentru un plătitor de TVA codul TVA este obligatoriu.");
         if (FunctionalCurrency.Length != 3)
             errors.Add("Moneda funcțională trebuie să fie un cod ISO de 3 litere.");
+        if (Country.Length != 2 || !Country.All(char.IsAsciiLetterUpper))
+            errors.Add("Țara se indică prin codul ISO de 2 litere (ex. MD).");
+        if (Cuatm is not null && (Cuatm.Length != 4 || !Cuatm.All(char.IsAsciiDigit)))
+            errors.Add("Codul CUATM are 4 cifre.");
+        if (RegistrationDate is { } rd && rd > DateOnly.FromDateTime(DateTime.Today))
+            errors.Add("Data înregistrării nu poate fi în viitor.");
+        if (!TaxRegimes.Any(r => r.Code == TaxRegime))
+            errors.Add("Regimul fiscal nu este valid.");
         if (Email is not null && !Email.Contains('@'))
             errors.Add("Adresa de e-mail nu este validă.");
         return errors;
@@ -65,6 +90,15 @@ public sealed class Company
         var errors = Validate();
         if (errors.Count > 0) throw new ValidationException(errors);
     }
+
+    public static readonly (string Code, string Name)[] TaxRegimes =
+    [
+        ("general", "Regim general"),
+        ("it_park", "Rezident al parcului pentru tehnologia informației (impozit unic IT)"),
+        ("single_tax", "Impozit unic"),
+        ("individual", "Întreprinzător individual / gospodărie țărănească"),
+        ("other", "Alt regim"),
+    ];
 
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     private static bool IsDigits(string s, int max) => s.Length <= max && s.All(char.IsAsciiDigit);

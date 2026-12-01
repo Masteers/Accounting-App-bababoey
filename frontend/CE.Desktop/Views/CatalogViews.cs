@@ -158,6 +158,9 @@ public sealed class CatalogFormView : MdiView
     private readonly TextBlock _error = new() { Classes = { "error" }, Margin = new Thickness(6, 0) };
     private string _saved = "";
 
+    /// <summary>După salvare (ex. „Creează nou” dintr-o factură: elementul nou se pune direct în document).</summary>
+    public event EventHandler<CatalogItem>? Saved;
+
     public CatalogFormView(Workspace ws, CatalogDef def, CatalogItem item)
     {
         _ws = ws;
@@ -292,6 +295,7 @@ public sealed class CatalogFormView : MdiView
         {
             _item = await _ws.Services.Catalogs.SaveAsync(_ws.Services.Session.RequireCompany(), _def.Kind, x);
             _ws.NotifyAnalyticsChanged(_def.Kind);
+            Saved?.Invoke(this, _item);
             Fill();
             return true;
         }

@@ -88,6 +88,25 @@ public static class CatalogRegistry
             new("increased_exemption", "Scutire personală majorată", FieldType.Bool) { Default = false },
             new("spouse_exemption", "Scutire pentru soț/soție", FieldType.Bool) { Default = false },
             new("dependents", "Persoane întreținute", FieldType.Decimal) { Scale = 0, Default = 0m },
+            new("cpas", "Cod personal de asigurare socială (CPAS)", FieldType.Text) { MaxLength = 13, Pattern = "^[0-9]{13}$", PatternError = "13 cifre" },
+            new("insured_category", "Categoria persoanei asigurate (CNAS)", FieldType.Text) { MaxLength = 20 },
+            new("function_code", "Codul funcției (CORM)", FieldType.Text) { MaxLength = 20 },
+            // Forma IRM19 (Ordinul MF nr.126/2017, anexele nr.7 și 8) — D-075
+            new("employment_code", "IRM19: raporturile de muncă la angajare (col.8)", FieldType.Choice)
+            {
+                Choices = [.. Tax.Irm19.RelationCodes.Where(c => Tax.Irm19.IsHire(c.Code)).Select(c => (c.Code, $"{c.Code} — {c.Name}"))],
+            },
+            new("dismissal_reason", "IRM19: motivul eliberării (col.9)", FieldType.Choice)
+            {
+                Choices = [.. Tax.Irm19.DismissalReasons.Select(c => (c.Code, $"{c.Code} — {c.Name}"))],
+            },
+            new("special_function_code", "IRM19: funcția cu drept la pensie în condiții speciale (col.11)", FieldType.Text) { MaxLength = 20 },
+            new("special_function_date", "IRM19: data atribuirii funcției (col.12)", FieldType.Date),
+            // Nota IALS21 (Ordinul MF nr.95/2020) — D-076
+            new("citizenship", "Cetățenia (codul țării, dacă nu e RM)", FieldType.Text) { MaxLength = 3, Pattern = "^[A-Z]{3}$", PatternError = "codul de 3 litere (ex. ROU, UKR)" },
+            new("spouse_fiscal_code", "Codul fiscal al soțului / soției (scutirea pentru soț)", FieldType.Text) { MaxLength = 13, Pattern = "^[0-9]{13}$", PatternError = "13 cifre" },
+            new("dependents_codes", "Codurile fiscale ale persoanelor întreținute", FieldType.Text)
+            { MaxLength = 300, Pattern = "^[0-9]{13}([ ,;]+[0-9]{13})*$", PatternError = "coduri de 13 cifre, separate prin virgulă" },
         ]),
         new("item", "Mărfuri și servicii", "Articol", "ref.item", ItemFields("goods")),
         new("material", "Materiale", "Material", "ref.item", ItemFields("material")),

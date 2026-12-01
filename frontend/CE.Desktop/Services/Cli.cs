@@ -43,4 +43,28 @@ public static class Cli
             catch (DomainException e) { Console.Error.WriteLine(e.Message); return 1; }
         }).GetAwaiter().GetResult();
     }
+
+    /// <summary>
+    /// Server MCP doar-citire pe stdio: ContabilitateEnterprise --mcp --as &lt;login&gt;.
+    /// Drepturile sunt ale utilizatorului indicat; nu există instrumente de scriere (docs/MCP_SECURITY.md).
+    /// </summary>
+    public static int Mcp(string[] args)
+    {
+        if (args.Length < 3 || args[1] != "--as")
+        {
+            Console.Error.WriteLine("Utilizare: ContabilitateEnterprise --mcp --as <login>");
+            return 2;
+        }
+        var (cs, _) = AppConfig.Load();
+        if (cs is null) { Console.Error.WriteLine("Conexiunea la baza de date nu este configurată."); return 2; }
+        return Task.Run(async () =>
+        {
+            await using var s = new AppServices(cs, new ClientState());
+            var user = await s.Users.FindActiveForCliAsync(args[2]);
+            if (user is null) { Console.Error.WriteLine($"Utilizatorul „{args[2]}” nu există sau este inactiv."); return 2; }
+            s.Session.SignIn(user);
+            await new CE.Infrastructure.Mcp.McpServer(s.Db, s.Session).RunAsync(Console.In, Console.Out);
+            return 0;
+        }).GetAwaiter().GetResult();
+    }
 }

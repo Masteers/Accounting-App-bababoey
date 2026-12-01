@@ -4,8 +4,8 @@ Rulare: `dotnet test ContabilitateEnterprise.sln` — PostgreSQL 17 real, pornit
 
 | Proiect | Teste | Rezultat | Durata |
 |---|---:|---|---|
-| `backend/tests/CE.Tests` (integrare) | 62 | **toate trec** | ~7 min (include importul celei mai mari baze 1C: 168 370 înregistrări) |
-| `frontend/CE.Desktop.Tests` (interfață, headless + capturi) | 11 | **toate trec** | ~1 min |
+| `backend/tests/CE.Tests` (integrare) | 66 | **toate trec** | ~9 min (include importul celei mai mari baze 1C: 168 370 înregistrări) |
+| `frontend/CE.Desktop.Tests` (interfață, headless + capturi) | 12 | **toate trec** | ~1,5 min |
 
 ## Scenariul contabil complet (`ScenarioTests`, nou)
 
@@ -26,6 +26,20 @@ Rulare: `dotnet test ContabilitateEnterprise.sln` — PostgreSQL 17 real, pornit
 | err | Perioadă închisă | nu se poate salva un document nou nici anula unul existent | ✔ |
 
 Scenariul 14 (generarea și tipărirea facturilor) este acoperit de testele de interfață.
+
+## Declarații fiscale, firme, MCP (noi)
+
+| Test | Ce verifică | Rezultat |
+|---|---|---|
+| `TaxTests.Official_formulas_are_evaluated_exactly` | formulele oficiale TVA12 (12, 13, 20, 21, 23) și VEN12 (010, 040, 090, 120, 190, 100) | ✔ |
+| `TaxTests.Tva12_ven12_ipc21_generate_validate_and_keep_versions` | TVA12 din facturi la 20%, 8% și scutite: boxele 1, 2, 6, 14, 15, 12, 13, 20, 21, 23; anexa TVA FACT (c/f, serie, număr, dată, sume); eroarea blocantă pentru cumpărătorul fără cod fiscal; versiune nouă după corectarea partenerului; boxa 24 peste excedent → blocant; boxa calculată nu se modifică manual; validare → pregătită → transmisă doar cu referință → nu se mai modifică / regenerează; corectarea înlocuiește versiunea transmisă; boxa 19 din boxa 23 a lunii precedente; VEN12 (0101, 010, 110 lipsă → blocant, 120); IPC21 din salariul contabilizat (SAL, Tabelul 2, avertisment CPAS); UNIF25 refuzat; calendarul (termenul 25.06.2026, ISAPTI17 doar pentru parc IT) | ✔ |
+| `TaxTests.Irm19_deadline_and_classifier_checks_follow_the_instruction` | IRM19: termenul de 10 zile lucrătoare (01.05.2026 → 15.05.2026); verificările din instrucțiune: coduri din afara anexelor 7, 8, 9, col.9 lipsă la încetare, col.6/7 incomplete, col.5 la angajare, IDNP lipsă | ✔ |
+| `TaxTests.Irm19_from_employee_cards_and_manual_entries` | IRM19 pe 02–06.03.2026 din fișe: angajarea (05), eliberarea (02 + motivul 114, CPAS), militarul (08, motiv lipsă → blocant); contact lipsă → blocant; înscrierea manuală (categoria 157) păstrată la recalculare; coloană necunoscută refuzată; validare fără erori; înscriere duplicată în altă informație → avertisment; calendarul pe zile cu termen 16.03.2026 | ✔ |
+| `TaxTests.Ials21_exemption_split_and_country_classifier` | IALS21: defalcarea scutirii (personală + soț + 2 întreținuți = 5 940,00 → P 2 475, Sm 1 815, N 1 650), scutirea majoră, fișa schimbată → avertisment; 250 de coduri de țară; termenul 25.01 | ✔ |
+| `TaxTests.Ials21_from_posted_payroll_of_the_year` | IALS21 din salariile contabilizate pe ianuarie–februarie 2026: 2 înscrieri SAL, brut 36 000, țara ROU, TOTAL și suma de control; erori blocante pentru codul soțului și codurile persoanelor întreținute lipsă; după completarea fișei — versiunea 2 fără erori, anexa persoanelor întreținute; ordinea coloanelor anexelor | ✔ |
+| `TaxTests.Company_duplicate_copies_configuration_not_identity_or_data` | duplicarea firmei: fără cod fiscal, cu CUATM/CAEM/regim/localitate și responsabili, fără documente; dezactivarea; CUATM invalid refuzat | ✔ |
+| `McpTests.Read_only_tools_list_documents_and_diagnose` | protocolul MCP (initialize, notificări, tools/list cu `readOnlyHint`, tools/call), cele 6 instrumente, diagnosticul documentului, erorile (parametri, document inexistent, instrument/metodă necunoscută, JSON invalid), bucla stdio | ✔ |
+| `ShellTests.Tax_declarations_calendar_and_invoice_vat_by_rate` | factura cu 20% și 8%: „Bază TVA 20% / TVA 20%”, „Bază TVA 8% / TVA 8%”, c/f organizație și partener, „Creează nou”; fereastra TVA12 (25 de boxe, tipul manual/calculat, antetul cu c/f), export CSV; calendarul fiscal (12 perioade TVA12, mai „Generată”) | ✔ |
 
 ## Repartizarea pe jurnale (D-067) — pe datele reale importate
 
@@ -59,4 +73,4 @@ Controlul „jurnal general = suma jurnalelor specializate + neclasificate” es
 
 ## Capturi pentru comparația cu 1C 7.7
 
-`docs/screenshots/`: clasificarea **40_clasificarea_documentelor.png**, fereastra principală și nomenclatorul **34_nomenclator_gestiuni.png**, jurnalele **35_jurnal_achizitii.png**, **37_jurnal_banca.png**, **38_jurnal_casa.png**, factura **19_factura.png**, forma de tipar **33_receptie_forma_de_tipar.png**, ferestrele multiple **39_ferestre_multiple.png**, meniul **36_meniu_jurnale.png**.
+`docs/screenshots/`: factura cu TVA pe cote **41_factura_tva_pe_cote.png**, declarația **42_declaratia_tva12.png**, calendarul **43_calendar_fiscal.png**, clasificarea **40_clasificarea_documentelor.png**, fereastra principală și nomenclatorul **34_nomenclator_gestiuni.png**, jurnalele **35_jurnal_achizitii.png**, **37_jurnal_banca.png**, **38_jurnal_casa.png**, factura **19_factura.png**, forma de tipar **33_receptie_forma_de_tipar.png**, ferestrele multiple **39_ferestre_multiple.png**, meniul **36_meniu_jurnale.png**.

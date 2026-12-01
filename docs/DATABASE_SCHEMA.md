@@ -1,12 +1,12 @@
 # DATABASE_SCHEMA — schema bazei de date (PostgreSQL)
 
-## A. Schema implementată (stare la 2026-12-01, migrările 0001–0015)
+## A. Schema implementată (stare la 2026-12-01, migrările 0001–0018)
 
 Sursa de adevăr sunt fișierele din `migrations/` (aplicate automat la pornire, fiecare într-o tranzacție, cu sumă de control). Bani `numeric(18,2)`, cantități `numeric(18,4)`, cursuri `numeric(18,6)` — fără `float`.
 
 | Schemă | Tabel | Rol |
 |---|---|---|
-| `core` | `company`, `user_company`, `company_setting` | firme (rechizite, valuta funcțională), accesul utilizatorilor, setări periodice (conducător, contabil-șef, casier) |
+| `core` | `company`, `user_company`, `company_setting` | firme (rechizite, țară, localitate, CUATM, CAEM, cod CNAS, data înregistrării, activă, regim fiscal, valuta funcțională), accesul utilizatorilor, setări periodice (conducător, contabil-șef, casier) |
 | `core` | `app_user`, `role`, `user_role` | utilizatori (PBKDF2), roluri și drepturi |
 | `core` | `accounting_period`, `numerator` | perioade închise (monoton), numerotarea documentelor pe tip/an |
 | `core` | `currency`, `currency_rate`, `payroll_param` | valute și cursuri BNM, parametrii de salarizare periodici |
@@ -14,12 +14,13 @@ Sursa de adevăr sunt fișierele din `migrations/` (aplicate automat la pornire,
 | `acc` | `entry`, `turnover` | înregistrările contabile (un rând = Dt/Ct/sumă, cu analitică, valută, cantitate) și rulajele lunare |
 | `acc` | `report_line` | structura configurabilă a situațiilor financiare |
 | `ref` | `analytic` | identitatea oricărui obiect analitic (cod, denumire, marcare pentru ștergere) |
-| `ref` | `counterparty`, `contract`, `bank_account`, `employee`, `item`, `vat_rate`, `fixed_asset`, `accountable` | atributele tipizate ale nomenclatoarelor (1:1 cu `ref.analytic`); `accountable` = gestiuni/depozite: tip, persoană responsabilă, adresă (0014) |
+| `ref` | `counterparty`, `contract`, `bank_account`, `employee`, `item`, `vat_rate`, `fixed_asset`, `accountable` | atributele tipizate ale nomenclatoarelor (1:1 cu `ref.analytic`); `accountable` = gestiuni/depozite: tip, persoană responsabilă, adresă (0014); `employee` are și CPAS, categoria, codul funcției (0016) și câmpurile IRM19 — `employment_code`, `dismissal_reason`, `special_function_code`, `special_function_date` (0017), cele IALS21 — `citizenship`, `spouse_fiscal_code`, `dependents_codes` (0018) |
 | `doc` | `document` | antetul comun al **tuturor** documentelor: `id`, `company_id`, `doc_type`, `number`, `doc_date`, `status` (draft/posted), `is_marked_deleted`, `comment`, `total`, `reverses_document_id`, `created_at`, `created_by`, `posted_at`, `posted_by`, `row_version` |
 | `doc` | `manual_operation_line` | rândurile operațiilor manuale / importate |
 | `doc` | `bank_statement` + `bank_statement_line`, `cash_order`, `payment_order` | banca (contul contabil + contul bancar al firmei, rânduri de încasare/plată) și casa (casieria = contul 241.x) |
 | `doc` | `stock_doc` + `stock_doc_line`, `stock_sequence` | facturi de achiziție și vânzare, transfer, casare, inventariere; granița secvenței de stoc |
 | `doc` | `asset_line`, `payroll_header` + `payroll_line`, `closing_header` | mijloace fixe, salarii, închiderea perioadei |
+| `tax` | `declaration` | declarațiile fiscale: formular, versiunea formularului, perioadă, versiune, stare, tip (primară/corectare), boxe (JSON, cu sursa și documentele), anexe, verificări, referința SFS; declarațiile transmise sunt protejate de trigger (0016) |
 | `audit` | `log` | jurnalul de audit (append-only, protejat de trigger) |
 
 **Integritate.** Toate legăturile sunt chei străine (partener, articol, gestiune, cont, document). Antetele și rândurile documentelor contabilizate sunt protejate de triggere (`doc.guard_document`, `doc.guard_lines`): se modifică doar după anularea contabilizării, iar înregistrările se scriu doar de motorul de postare (`ce.posting`), într-o singură tranzacție cu rulajele. Perioadele închise blochează orice modificare.

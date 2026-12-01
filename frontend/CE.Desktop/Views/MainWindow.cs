@@ -224,6 +224,10 @@ public sealed class MainWindow : Window
             Item("Sa_larii",
                 Item("_Situația salariilor", () => Open(new PayrollSummaryView(_ws)), enabled: reports)),
             new Separator(),
+            Item("_Declarații fiscale",
+                Item("_Lista declarațiilor (TVA12, VEN12, IPC21 …)", () => Open(new TaxDeclarationListView(_ws), "tax-list:" + s.CompanyId), enabled: s.Can(Permissions.ViewDeclarations), icon: "report"),
+                Item("_Calendar fiscal", () => Open(new TaxCalendarView(_ws), "tax-calendar:" + s.CompanyId), enabled: s.Can(Permissions.ViewDeclarations), icon: "calendar")),
+            new Separator(),
             Item("_Bilanțul", () => Open(new FinancialStatementView(_ws, "BS")), enabled: reports, icon: "report"),
             Item("Situația de _profit și pierdere", () => Open(new FinancialStatementView(_ws, "PL")), enabled: reports, icon: "report")));
 
@@ -521,6 +525,16 @@ public sealed class MainWindow : Window
                 var closed = await _services.Periods.IsClosedAsync(id, s.WorkingDate);
                 _statusPeriod.Text = (closed ? "🔒 Perioadă închisă" : "Perioadă deschisă") +
                                      (closedThrough is { } b ? $" (închis până la {PeriodMath.Describe(b)})" : "");
+                if (s.Can(Permissions.ViewDeclarations))
+                {
+                    var today = DateOnly.FromDateTime(DateTime.Today);
+                    var due = (await _services.Tax.CalendarAsync(id, today.Year)).Concat(today.Month <= 3 ? await _services.Tax.CalendarAsync(id, today.Year - 1) : [])
+                        .Where(r => r.Implemented && r.LatestStatus is not ("submitted" or "accepted") && r.Deadline >= today.AddDays(-60) && r.Deadline <= today.AddDays(10))
+                        .OrderBy(r => r.Deadline).ToList();
+                    if (due.Count > 0)
+                        _statusPeriod.Text += $"   ⚠ Declarații: {string.Join(", ", due.Take(3).Select(r => $"{r.FormCode} {(r.PeriodStart.Month == 1 && r.FormCode == "VEN12" ? r.PeriodStart.Year.ToString() : r.PeriodStart.ToString("MM/yyyy"))} până la {r.Deadline:dd.MM}"))}" +
+                                              (due.Count > 3 ? $" (+{due.Count - 3})" : "");
+                }
                 if (await _services.Stock.SequenceBrokenFromAsync(id) is { } seq)
                     _statusPeriod.Text += $"   ⚠ Secvența stocurilor încălcată de la {seq:dd.MM.yyyy}";
             }

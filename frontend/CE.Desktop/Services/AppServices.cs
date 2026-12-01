@@ -39,6 +39,7 @@ public sealed class AppServices : IAsyncDisposable
         BankCashReports = new BankCashReports(Db, Session);
         Stock = new StockService(Db, Session);
         Vat = new VatReports(Db, Session);
+        Tax = new CE.Infrastructure.Tax.TaxDeclarationService(Db, Session);
         Assets = new AssetService(Db, Session);
         Payroll = new PayrollService(Db, Session);
         Closing = new ClosingService(Db, Session);
@@ -69,6 +70,7 @@ public sealed class AppServices : IAsyncDisposable
     public IBankCashReports BankCashReports { get; }
     public IStockService Stock { get; }
     public IVatReports Vat { get; }
+    public ITaxDeclarationService Tax { get; }
     public IAssetService Assets { get; }
     public IPayrollService Payroll { get; }
     public IClosingService Closing { get; }

@@ -274,7 +274,13 @@ public static class Print
         if (trade)
         {
             doc.Totals.Add(("Total fără TVA:", $"{Fmt.MoneyZero(d.NetTotal)} {company.FunctionalCurrency}"));
-            doc.Totals.Add(("TVA:", $"{Fmt.MoneyZero(d.VatTotal)} {company.FunctionalCurrency}"));
+            foreach (var v in d.VatByRate())
+            {
+                if (v.Exempt) { doc.Totals.Add(("Livrări scutite de TVA:", Fmt.MoneyZero(v.Base))); continue; }
+                doc.Totals.Add(($"Bază TVA {v.Label}:", Fmt.MoneyZero(v.Base)));
+                doc.Totals.Add(($"TVA {v.Label}:", Fmt.MoneyZero(v.Vat)));
+            }
+            doc.Totals.Add(("Total TVA:", $"{Fmt.MoneyZero(d.VatTotal)} {company.FunctionalCurrency}"));
             doc.Totals.Add(("Total:", $"{Fmt.MoneyZero(d.Total)} {company.FunctionalCurrency}"));
             doc.Notes.Add($"Suma totală: {AmountInWords.Lei(d.Total)}.");
         }

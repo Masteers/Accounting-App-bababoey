@@ -16,6 +16,11 @@ public static class Permissions
     public const string RecalculateTotals = "totals.recalculate";
     public const string EditCurrencyRates = "currency.edit";
     public const string Import = "data.import";
+    public const string ViewAudit = "audit.view";
+    public const string GenerateDeclarations = "tax.generate";
+    public const string ValidateDeclarations = "tax.validate";
+    public const string SubmitDeclarations = "tax.submit";
+    public const string ViewDeclarations = "tax.view";
 
     public static class Roles
     {
@@ -24,6 +29,9 @@ public static class Permissions
         public const string Accountant = "accountant";
         public const string Operator = "operator";
         public const string Viewer = "viewer";
+        public const string Manager = "manager";
+        public const string Payroll = "payroll";
+        public const string Auditor = "auditor";
 
         public static readonly IReadOnlyList<(string Code, string Name)> All =
         [
@@ -32,16 +40,24 @@ public static class Permissions
             (Accountant, "Contabil"),
             (Operator, "Operator"),
             (Viewer, "Doar vizualizare"),
+            (Manager, "Manager"),
+            (Payroll, "Responsabil salarizare"),
+            (Auditor, "Auditor (doar citire, inclusiv audit)"),
         ];
     }
 
     private static readonly Dictionary<string, string[]> ByRole = new()
     {
-        [Roles.Admin] = [ManageUsers, EditCompanies, ViewCompanies, ClosePeriods, ReopenPeriods, EditChart, EditAnalytics, EditDocuments, PostDocuments, ViewReports, RecalculateTotals, EditCurrencyRates, Import],
-        [Roles.Chief] = [EditCompanies, ViewCompanies, ClosePeriods, ReopenPeriods, EditChart, EditAnalytics, EditDocuments, PostDocuments, ViewReports, RecalculateTotals, EditCurrencyRates, Import],
-        [Roles.Accountant] = [ViewCompanies, EditAnalytics, EditDocuments, PostDocuments, ViewReports, EditCurrencyRates],
+        [Roles.Admin] = [ManageUsers, EditCompanies, ViewCompanies, ClosePeriods, ReopenPeriods, EditChart, EditAnalytics, EditDocuments, PostDocuments, ViewReports, RecalculateTotals, EditCurrencyRates, Import,
+            ViewAudit, GenerateDeclarations, ValidateDeclarations, SubmitDeclarations, ViewDeclarations],
+        [Roles.Chief] = [EditCompanies, ViewCompanies, ClosePeriods, ReopenPeriods, EditChart, EditAnalytics, EditDocuments, PostDocuments, ViewReports, RecalculateTotals, EditCurrencyRates, Import,
+            ViewAudit, GenerateDeclarations, ValidateDeclarations, SubmitDeclarations, ViewDeclarations],
+        [Roles.Accountant] = [ViewCompanies, EditAnalytics, EditDocuments, PostDocuments, ViewReports, EditCurrencyRates, GenerateDeclarations, ViewDeclarations],
         [Roles.Operator] = [ViewCompanies, EditAnalytics, EditDocuments],
         [Roles.Viewer] = [ViewCompanies, ViewReports],
+        [Roles.Manager] = [ViewCompanies, EditAnalytics, EditDocuments, ViewReports, ViewDeclarations],
+        [Roles.Payroll] = [ViewCompanies, EditAnalytics, EditDocuments, PostDocuments, ViewReports, GenerateDeclarations, ViewDeclarations],
+        [Roles.Auditor] = [ViewCompanies, ViewReports, ViewAudit, ViewDeclarations],
     };
 
     public static bool Has(IEnumerable<string> roles, string permission) =>
@@ -62,6 +78,11 @@ public static class Permissions
         RecalculateTotals => "recalcularea rulajelor",
         EditCurrencyRates => "modificarea cursurilor valutare",
         Import => "importul datelor",
+        ViewAudit => "vizualizarea jurnalului de audit",
+        GenerateDeclarations => "generarea declarațiilor fiscale",
+        ValidateDeclarations => "validarea declarațiilor fiscale",
+        SubmitDeclarations => "marcarea transmiterii declarațiilor",
+        ViewDeclarations => "vizualizarea declarațiilor fiscale",
         _ => permission,
     };
 }

@@ -11,7 +11,8 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
 {
     private const string Columns = """
         id, name, full_name, legal_form, fiscal_code, vat_code, is_vat_payer, legal_address, postal_address,
-        phone, email, tax_inspectorate, functional_currency, is_marked_deleted, row_version
+        phone, email, tax_inspectorate, functional_currency, country, locality, cuatm, caem, cnas_code, registration_date,
+        is_active, tax_regime, is_marked_deleted, row_version
         """;
 
     public async Task<IReadOnlyList<CompanyListItem>> ListAsync(bool includeMarkedDeleted, CancellationToken ct = default)
@@ -19,7 +20,7 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
         var user = session.RequireUser();
         await using var c = await db.OpenAsync(ct);
         var rows = await c.QueryAsync<CompanyListItem>($"""
-            select id, name, legal_form, fiscal_code, vat_code, is_vat_payer, is_marked_deleted
+            select id, name, legal_form, fiscal_code, vat_code, is_vat_payer, is_marked_deleted, is_active, tax_regime
               from core.company co
              where (@all or not is_marked_deleted)
                and (@admin or exists (select 1 from core.user_company uc where uc.company_id = co.id and uc.user_id = @uid))
@@ -54,9 +55,11 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
                     await c.ExecuteAsync("""
                         insert into core.company (id, name, full_name, legal_form, fiscal_code, vat_code, is_vat_payer,
                                legal_address, postal_address, phone, email, tax_inspectorate, functional_currency,
+                               country, locality, cuatm, caem, cnas_code, registration_date, is_active, tax_regime,
                                is_marked_deleted, created_by, row_version)
                         values (@Id, @Name, @FullName, @LegalForm, @FiscalCode, @VatCode, @IsVatPayer,
                                @LegalAddress, @PostalAddress, @Phone, @Email, @TaxInspectorate, @FunctionalCurrency,
+                               @Country, @Locality, @Cuatm, @Caem, @CnasCode, @RegistrationDate, @IsActive, @TaxRegime,
                                false, @uid, 1)
                         """, new DynamicParameters(company).Also(p => p.Add("uid", user.Id)), tx);
                     if (!user.IsAdmin)  // cine creează firma primește acces la ea
@@ -77,6 +80,8 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
                     update core.company set name=@Name, full_name=@FullName, legal_form=@LegalForm, fiscal_code=@FiscalCode,
                            vat_code=@VatCode, is_vat_payer=@IsVatPayer, legal_address=@LegalAddress, postal_address=@PostalAddress,
                            phone=@Phone, email=@Email, tax_inspectorate=@TaxInspectorate, functional_currency=@FunctionalCurrency,
+                           country=@Country, locality=@Locality, cuatm=@Cuatm, caem=@Caem, cnas_code=@CnasCode,
+                           registration_date=@RegistrationDate, is_active=@IsActive, tax_regime=@TaxRegime,
                            updated_at=now(), updated_by=@uid, row_version=row_version+1
                      where id=@Id
                     """, new DynamicParameters(company).Also(p => p.Add("uid", user.Id)), tx);
@@ -90,6 +95,38 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
         {
             throw new ValidationException([$"Există deja o firmă activă cu codul fiscal {company.FiscalCode}."]);
         }
+    }
+
+    /// <summary>
+    /// Duplică o firmă: se preiau rechizitele și configurația (setările periodice, parametrii de salarizare, structura rapoartelor
+    /// financiare), dar NU codul fiscal, codul TVA, documentele, soldurile sau înregistrările. Firma nouă primește planul de conturi standard.
+    /// </summary>
+    public async Task<Company> DuplicateAsync(Guid sourceId, string newName, CancellationToken ct = default)
+    {
+        var src = await GetAsync(sourceId, ct);
+        var copy = src.Clone();
+        copy.Id = Guid.Empty; copy.RowVersion = 0; copy.Name = newName; copy.FiscalCode = null; copy.VatCode = null; copy.IsVatPayer = false;
+        copy.CnasCode = null; copy.RegistrationDate = null; copy.IsActive = true; copy.IsMarkedDeleted = false;
+        var created = await SaveAsync(copy, ct);
+        await db.InTransactionAsync(async (c, tx) =>
+        {
+            await c.ExecuteAsync("""
+                insert into core.company_setting (company_id, key, valid_from, value, changed_by)
+                select @dst, key, valid_from, value, @uid from core.company_setting where company_id = @src
+                """, new { src = sourceId, dst = created.Id, uid = session.RequireUser().Id }, tx);
+            await c.ExecuteAsync("""
+                insert into core.payroll_param (company_id, key, valid_from, value, source, changed_by)
+                select @dst, key, valid_from, value, source, @uid from core.payroll_param where company_id = @src
+                on conflict do nothing
+                """, new { src = sourceId, dst = created.Id, uid = session.RequireUser().Id }, tx);
+            await c.ExecuteAsync("""
+                insert into acc.report_line (id, company_id, report, sort, code, name, formula, is_total)
+                select gen_random_uuid(), @dst, report, sort, code, name, formula, is_total from acc.report_line where company_id = @src
+                """, new { src = sourceId, dst = created.Id }, tx);
+            await Audit.WriteAsync(c, tx, session.RequireUser().Id, created.Id, "duplicate", "company", created.Id.ToString(), null,
+                new { from = sourceId }, session.ClientInfo);
+        }, ct: ct);
+        return created;
     }
 
     public async Task SetMarkedDeletedAsync(Guid id, bool marked, CancellationToken ct = default)

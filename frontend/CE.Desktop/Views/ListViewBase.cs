@@ -93,7 +93,7 @@ public abstract class ListViewBase<T> : MdiView where T : class
     {
         Grid = new DataGrid
         {
-            AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single,
+            AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Extended,
             CanUserResizeColumns = true, CanUserSortColumns = true,
         };
         Grid.DoubleTapped += async (_, _) => await RunAsync(EditSelectedAsync);

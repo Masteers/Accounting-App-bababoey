@@ -32,7 +32,8 @@ public sealed class AppSession
     }
 }
 
-public sealed record CompanyListItem(Guid Id, string Name, string? LegalForm, string? FiscalCode, string? VatCode, bool IsVatPayer, bool IsMarkedDeleted);
+public sealed record CompanyListItem(Guid Id, string Name, string? LegalForm, string? FiscalCode, string? VatCode, bool IsVatPayer, bool IsMarkedDeleted,
+    bool IsActive = true, string TaxRegime = "general");
 
 public interface ICompanyService
 {
@@ -42,6 +43,8 @@ public interface ICompanyService
     /// <summary>Creează sau actualizează; întoarce obiectul salvat (cu RowVersion nou).</summary>
     Task<Company> SaveAsync(Company company, CancellationToken ct = default);
     Task SetMarkedDeletedAsync(Guid id, bool marked, CancellationToken ct = default);
+    /// <summary>Firmă nouă cu configurația celei sursă, fără cod fiscal, documente, solduri sau înregistrări.</summary>
+    Task<Company> DuplicateAsync(Guid sourceId, string newName, CancellationToken ct = default);
 }
 
 public interface ICompanySettingService

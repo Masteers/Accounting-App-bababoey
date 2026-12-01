@@ -1,3 +1,4 @@
+using CE.Platform.Tax;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -591,6 +592,8 @@ public class ShellTests
         var form = new CatalogFormView(main.Workspace, def, new CE.Platform.Catalogs.CatalogItem { Base = new CE.Platform.Accounting.AnalyticItem { KindCode = "counterparty" } });
         main.Host.Open(form);
         await WaitUntil(() => form.GetVisualDescendants().OfType<TextBox>().Count() > 5);
+        await Task.Delay(500);   // încărcarea asincronă a formularului (listele de referințe) se termină înainte de completare
+        Dispatcher.UIThread.RunJobs();
         var boxes = form.GetVisualDescendants().OfType<TextBox>().ToList();
         boxes[1].Text = "Partener Test SRL";
         boxes[3].Text = "1000000000003";           // cod fiscal (după cod, denumire, denumire completă)
@@ -844,6 +847,125 @@ public class ShellTests
         await Task.Delay(300);
         Snap(main, "36_meniu_jurnale.png");
         journals.Close();
+
+        Assert.True(await main.Host.CloseAllAsync());
+        main.Close();
+        await services.DisposeAsync();
+    }
+
+    [AvaloniaFact]
+    public async Task Tax_declarations_calendar_and_invoice_vat_by_rate()
+    {
+        CE.Desktop.Ui.Print.SuppressOpen = true;
+        PrintPreviewView.SuppressPicker = true;
+        var services = await NewServicesAsync();
+        await services.Users.CreateInitialAdministratorAsync("admin", "Administrator test", "parola123");
+        services.Session.SignIn((await services.Users.AuthenticateAsync("admin", "parola123"))!);
+        var co = await services.Companies.SaveAsync(new Company { Name = "Firmă Test SRL", FiscalCode = "1000000000001", IsVatPayer = true, VatCode = "1234567", Cuatm = "0100" });
+        services.Session.SelectCompany(co.Id, co.Name);
+        services.Session.SetWorkingDate(new DateOnly(2026, 6, 10));
+        var acc = (await services.Chart.ListAsync(co.Id)).ToDictionary(a => a.Code);
+        var item = new CE.Platform.Catalogs.CatalogItem { Base = new CE.Platform.Accounting.AnalyticItem { KindCode = "item", Name = "Marfa test" } };
+        item["item_kind"] = "goods"; item["unit"] = "buc"; item["vat_rate"] = 20m;
+        item = await services.Catalogs.SaveAsync(co.Id, "item", item);
+        var supp = new CE.Platform.Catalogs.CatalogItem { Base = new CE.Platform.Accounting.AnalyticItem { KindCode = "counterparty", Name = "Furnizor test" } };
+        supp["fiscal_code"] = "1000000000002";
+        supp = await services.Catalogs.SaveAsync(co.Id, "counterparty", supp);
+        var wh = await services.Analytics.SaveAsync(co.Id, new CE.Platform.Accounting.AnalyticItem { KindCode = "accountable", Name = "Depozit test" });
+        var receipt = new CE.Platform.Documents.StockDocument
+        {
+            Header = new() { CompanyId = co.Id, DocType = "goods_receipt", DocDate = new DateOnly(2026, 5, 6) }, CounterpartyId = supp.Base.Id, WarehouseId = wh.Id,
+            SettlementAccountId = acc["521.1"].Id, VatAccountId = acc["534.4"].Id, PartnerDocNo = "EAA 000100", PartnerDocDate = new DateOnly(2026, 5, 5),
+            Lines =
+            [
+                new CE.Platform.Documents.StockLine { ItemId = item.Base.Id, AccountId = acc["217.1"].Id, Quantity = 10, Price = 100, VatRate = 20 },
+                new CE.Platform.Documents.StockLine { ItemId = item.Base.Id, AccountId = acc["217.1"].Id, Quantity = 5, Price = 50, VatRate = 8 },
+            ],
+        };
+
+        var main = new MainWindow(services) { Width = 1280, Height = 800 };
+        main.Show();
+        await WaitUntil(() => main.Workspace.SubcontoKinds.Count > 0);
+
+        // factura cu două cote: defalcarea TVA pe cote sub tabel
+        var rv = new StockDocView(main.Workspace, receipt);
+        main.Host.Open(rv);
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => rv.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Bază TVA 8%: 250,00  TVA 8%: 20,00") == true));
+        Assert.Contains(rv.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Bază TVA 20%: 1 000,00  TVA 20%: 200,00") == true);
+        await WaitUntil(() => rv.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Cod fiscal: 1000000000002") == true));
+        await WaitUntil(() => rv.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Organizația: Firmă Test SRL, c/f 1000000000001") == true));
+        Assert.True(HasButton(rv, "Creează nou ▾"));
+        await Task.Delay(200);
+        Snap(main, "41_factura_tva_pe_cote.png");
+        Click(rv, "OK");
+        await WaitUntil(() => main.Host.Windows.Count == 0);
+
+        // declarația TVA12 pentru mai 2026, deschisă din listă
+        var d = await services.Tax.GenerateAsync(co.Id, "TVA12", new DateOnly(2026, 5, 1));
+        Assert.Equal((1250m, 220m), (d["14"], d["15"]));
+        main.Host.Open(new TaxDeclarationListView(main.Workspace));
+        await TaxDeclarationView.OpenAsync(main.Workspace, d.Id);
+        var tv = (TaxDeclarationView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => tv.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<TaxDeclarationView.BoxRow> r && r.Count() == 25);
+        var rows = ((IEnumerable<TaxDeclarationView.BoxRow>)tv.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource!).ToList();
+        Assert.Equal(("220,00", "manual"), (rows.Single(r => r.Code == "15").Value, rows.Single(r => r.Code == "24").Kind));
+        Assert.Contains(tv.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Organizația: Firmă Test SRL, cod fiscal 1000000000001") == true);
+        await Task.Delay(200);
+        Snap(main, "42_declaratia_tva12.png");
+        Click(tv, "Export CSV");
+        await WaitUntil(() => TaxDeclarationView.LastExport is { } f && File.Exists(f));
+        Assert.Contains("15;\"Suma TVA aferentă procurărilor", File.ReadAllText(TaxDeclarationView.LastExport!));
+
+        // IRM19: înscrierea de angajare din fișa angajatului, fila înscrierilor col.1–12
+        var emp = new CE.Platform.Catalogs.CatalogItem { Base = new CE.Platform.Accounting.AnalyticItem { KindCode = "employee", Name = "Ion Angajat" } };
+        emp["idnp"] = "2000000000011"; emp["hire_date"] = new DateOnly(2026, 6, 1); emp["employment_code"] = "01";
+        await services.Catalogs.SaveAsync(co.Id, "employee", emp);
+        var irm = await services.Tax.GenerateAsync(co.Id, "IRM19", new DateOnly(2026, 6, 1), periodEnd: new DateOnly(2026, 6, 5));
+        await TaxDeclarationView.OpenAsync(main.Workspace, irm.Id);
+        var iv = (TaxDeclarationView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => iv.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.ItemsSource is IEnumerable<TabItem> ti
+                              && ti.Any(t => t.Header as string == "Înscrierile IRM19 (1)"));
+        await WaitUntil(() => HasButton(iv, "Adaugă înscriere"));
+        await WaitUntil(() => iv.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Evenimentele din 01.06–05.06.2026   Termen: 15.06.2026") == true));
+        await Task.Delay(200);
+        Snap(main, "44_informatia_irm19.png");
+
+        // IALS21: nota anuală din salariul contabilizat (luna mai), înscrierile col.1–16
+        await services.Payroll.EnsureDefaultsAsync(co.Id);
+        var emp2 = (await services.Catalogs.ListAsync(co.Id, "employee", false)).Single();
+        emp2["base_salary"] = 9000m;
+        await services.Catalogs.SaveAsync(co.Id, "employee", emp2);
+        var may = new DateOnly(2026, 6, 1);
+        await services.Payroll.SaveAsync(new CE.Platform.Documents.PayrollDocument
+        {
+            Header = new() { CompanyId = co.Id, DocType = "payroll", DocDate = new DateOnly(2026, 6, 30) }, Month = may,
+            Lines = (await services.Payroll.FillAsync(co.Id, may)).ToList(),
+        }, post: true);
+        var ials = await services.Tax.GenerateAsync(co.Id, "IALS21", new DateOnly(2026, 1, 1));
+        await TaxDeclarationView.OpenAsync(main.Workspace, ials.Id);
+        var av = (TaxDeclarationView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => av.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.ItemsSource is IEnumerable<TabItem> ti
+                              && ti.Any(t => t.Header as string == "IALS21 — înscrieri (1)"));
+        var tc = av.GetVisualDescendants().OfType<TabControl>().First();
+        tc.SelectedIndex = 1;
+        await WaitUntil(() => av.GetVisualDescendants().OfType<DataGrid>().Any(g => g.Columns.Any(c => c.Header as string == Ials21.Tax) && g.IsVisible));
+        await Task.Delay(200);
+        Snap(main, "45_nota_ials21.png");
+
+        // calendarul fiscal: TVA12 lunar (plătitor de TVA), VEN12 anual
+        var cal = new TaxCalendarView(main.Workspace);
+        main.Host.Open(cal);
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => cal.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<TaxCalendarView.Row> r && r.Any());
+        var calRows = ((IEnumerable<TaxCalendarView.Row>)cal.GetVisualDescendants().OfType<DataGrid>().First().ItemsSource!).ToList();
+        Assert.Equal(12, calRows.Count(r => r.Form == "TVA12"));
+        Assert.Contains(calRows, r => r.Form == "TVA12" && r.Period == "05/2026" && r.State.Contains("Generată"));
+        await Task.Delay(200);
+        Snap(main, "43_calendar_fiscal.png");
 
         Assert.True(await main.Host.CloseAllAsync());
         main.Close();

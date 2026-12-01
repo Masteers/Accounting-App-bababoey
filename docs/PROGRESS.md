@@ -1,5 +1,19 @@
 # PROGRESS
 
+## 2026-12-01 — Companii, facturi cu TVA pe cote, declarații fiscale, server MCP ✅
+
+Realizat:
+- **Cercetare:** lista oficială a formularelor SFS (sfs.md) și textele oficiale TVA12, VEN12, IPC21 (PDF citite local); paginile Declarație electronică cer autentificare (nu au fost reproduse); 5 proiecte MCP pentru 1C studiate — toate pentru 1C 8.x (`docs/MCP_RESEARCH.md`, `docs/TAX_FORM_VERSIONS.md`).
+- **Organizații:** atribute complete, tab „Date fiscale”, duplicare (F9) fără cod fiscal/documente/solduri, activare/dezactivare, „Documentele firmei” (D-073); roluri noi și drepturi separate pentru declarații (D-074). Migrarea 0016.
+- **Facturi:** celule editabile (cantitate, preț, cota TVA), defalcarea TVA pe cote sub tabel și pe forma de tipar, codurile fiscale ale organizației și ale partenerului în antet, **„Creează nou”** (articol, material, furnizor/client, contract, depozit, unitate) cu introducerea directă în document; copierea mai multor documente selectate din jurnal.
+- **Declarații fiscale** (Rapoarte → Declarații fiscale): TVA12 (24 de boxe, formulele și erorile blocante oficiale, anexele TVA FACT / TVA LIVR), VEN12 (rândurile 010–200), IPC21 (SAL + Tabelul 2); versiuni înghețate, valori manuale, „Arată sursa sumei”, verificări, stări până la acceptare (doar cu referința SFS), corectare, tipar/PDF, export CSV, comparare cu perioada precedentă; **calendar fiscal** și avertizarea termenelor în bara de stare (D-069 … D-071).
+- **Server MCP propriu** doar-citire: `ContabilitateEnterprise --mcp --as <login>` (D-072, `docs/MCP_SECURITY.md`).
+- Documentație nouă: ACCOUNTING_RULES, VAT_RULES, TAX_DECLARATIONS, TAX_FORM_VERSIONS, MCP_RESEARCH, MCP_SECURITY.
+
+IRM19 implementată (D-075): înscrieri din fișele angajaților și manuale, clasificatoarele oficiale, termenul de 10 zile lucrătoare, calendar pe evenimente.
+IALS21 implementată (D-076): nota anuală din salariile contabilizate, scutirile defalcate P/M/Sm/N, anexa persoanelor întreținute, clasificatorul țărilor.
+Neimplementate (explicat în documentație): IU17, ISAPTI17 (formulare publicate, structura de implementat); SIMM24, UNIF25 (nepublicate pe sfs.md); transmiterea electronică (fără API/XSD public); anexele de ajustare VEN12 1D–7D ca tabele detaliate; celelalte coduri de venit din IPC21.
+
 ## 2026-12-01 — Jurnalul general repartizat pe jurnale ✅
 
 Realizat:

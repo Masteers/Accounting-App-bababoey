@@ -37,6 +37,14 @@ public sealed class StockDocument
     public string? FiscalInvoiceNo { get; set; }
     public List<StockLine> Lines { get; set; } = [];
 
+    /// <summary>
+    /// Defalcarea pe cote (bază și TVA): cota standard, cotele reduse, 0 % și scutirile — aceeași pentru formular, tipar și declarația TVA.
+    /// </summary>
+    public IReadOnlyList<VatBreakdown> VatByRate() => Lines.Where(l => l.Amount != 0 || l.VatAmount != 0)
+        .GroupBy(l => (l.VatExempt, Rate: l.VatExempt ? 0m : l.VatRate))
+        .Select(g => new VatBreakdown(g.Key.Rate, g.Key.VatExempt, g.Sum(l => l.Amount), g.Sum(l => l.VatAmount)))
+        .OrderByDescending(v => v.Rate).ThenBy(v => v.Exempt).ToList();
+
     public decimal NetTotal => Lines.Sum(l => l.Amount);
     public decimal VatTotal => Lines.Sum(l => l.VatAmount);
     public decimal Total => NetTotal + VatTotal;
@@ -70,4 +78,10 @@ public sealed class StockDocument
             }
         }
     }
+}
+
+/// <summary>Baza impozabilă și TVA pentru o cotă (sau pentru livrările scutite).</summary>
+public sealed record VatBreakdown(decimal Rate, bool Exempt, decimal Base, decimal Vat)
+{
+    public string Label => Exempt ? "Scutit de TVA" : $"{Rate:0.##}%";
 }

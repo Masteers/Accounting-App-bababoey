@@ -22,3 +22,6 @@ Fiecare script rulează într-o tranzacție proprie; id-ul și suma de control S
 | `0013_import_other_kind.sql` | Tipul de subconto „Alte obiecte analitice (import 1C)” pentru nomenclatoarele vechi fără corespondent |
 | `0014_accountable_attributes.sql` | Atributele gestiunilor (`ref.accountable`): tipul (depozit, magazin, secție, persoană), persoana responsabilă, adresa |
 | `0015_sales_invoice_totals.sql` | Suma facturilor de vânzare contabilizate = valoarea facturii cu TVA (fără costul descărcat); înregistrările nu se ating |
+| `0016_companies_roles_tax.sql` | Atributele complete ale firmei (țară, localitate, CUATM, CAEM, cod CNAS, data înregistrării, activă, regim fiscal); rolurile manager / salarizare / auditor; registrul declarațiilor fiscale `tax.declaration` cu versiuni și protecția celor transmise; câmpurile angajatului pentru IPC21 (CPAS, categoria, codul funcției) |
+| `0017_irm19.sql` | Câmpurile angajatului pentru Forma IRM19: codul raporturilor de muncă la angajare (anexa nr.7), motivul eliberării (anexa nr.8), funcția cu drept la pensie în condiții speciale și data atribuirii |
+| `0018_ials21.sql` | Câmpurile angajatului pentru Nota de informare IALS21: cetățenia (codul țării), codul fiscal al soțului (soției), codurile fiscale ale persoanelor întreținute |

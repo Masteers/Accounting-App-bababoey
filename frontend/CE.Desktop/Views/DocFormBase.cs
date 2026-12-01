@@ -43,6 +43,7 @@ public abstract class DocFormBase : MdiView
         HeaderPanel.Children.Add(Status);
         HeaderPanel.Children.Add(_company);
         _company.Text = "Firma: " + ws.Services.Session.CompanyName;
+        _ = ShowCompanyAsync();
         var s = ws.Services.Session;
         var buttons = new List<Button>();
         var save = new Button { Content = "Salvează", IsEnabled = s.Can(Permissions.EditDocuments) };
@@ -78,6 +79,18 @@ public abstract class DocFormBase : MdiView
     }
 
     protected Control Buttons { get; }
+
+    /// <summary>Organizația și codul ei fiscal în antet.</summary>
+    private async Task ShowCompanyAsync()
+    {
+        try
+        {
+            if (Ws.Services.Session.CompanyId is not { } id) return;
+            var c = await Ws.Services.Companies.GetAsync(id);
+            _company.Text = $"Organizația: {c.Name}" + (c.FiscalCode is { } f ? $", c/f {f}" : "") + (c.IsVatPayer ? $", cod TVA {c.VatCode}" : ", neplătitor de TVA");
+        }
+        catch { /* rămâne denumirea din sesiune */ }
+    }
     private readonly bool _printable;
 
     public override bool Supports(string command) => command == Cmd.Print ? _printable : command is Cmd.Save;
@@ -206,6 +219,36 @@ public static class DocumentForms
 
     /// <summary>Copierea unui document (1C: „Копировать”): aceleași date, antet nou (fără număr, data de lucru, necontabilizat).</summary>
     public static async Task OpenCopyAsync(Workspace ws, Guid id, string docType) => ws.Host.Open(await LoadAsync(ws, id, docType, copy: true));
+
+    /// <summary>Copie salvată direct (necontabilizată), fără a deschide formularul — pentru copierea mai multor documente.</summary>
+    public static async Task SaveCopyAsync(Workspace ws, Guid id, string docType)
+    {
+        var co = ws.Services.Session.RequireCompany();
+        DocumentHeader Fresh(DocumentHeader h) => new() { CompanyId = co, DocType = h.DocType, DocDate = ws.Services.Session.WorkingDate, Comment = h.Comment };
+        switch (docType)
+        {
+            case DocumentTypes.BankStatement:
+            { var d = await ws.Services.BankCash.GetBankStatementAsync(co, id); d.Header = Fresh(d.Header); await ws.Services.BankCash.SaveBankStatementAsync(d, false); break; }
+            case DocumentTypes.CashReceipt or DocumentTypes.CashPayment:
+            { var d = await ws.Services.BankCash.GetCashOrderAsync(co, id); d.Header = Fresh(d.Header); await ws.Services.BankCash.SaveCashOrderAsync(d, false); break; }
+            case DocumentTypes.PaymentOrder:
+            { var d = await ws.Services.BankCash.GetPaymentOrderAsync(co, id); d.Header = Fresh(d.Header); await ws.Services.BankCash.SavePaymentOrderAsync(d); break; }
+            case var t when DocumentTypes.StockTypes.Contains(t):
+            { var d = await ws.Services.Stock.GetAsync(co, id); d.Header = Fresh(d.Header); await ws.Services.Stock.SaveAsync(d, false); break; }
+            case var t when DocumentTypes.AssetTypes.Contains(t):
+            { var d = await ws.Services.Assets.GetAsync(co, id); d.Header = Fresh(d.Header); await ws.Services.Assets.SaveAsync(d, false); break; }
+            case var t when DocumentTypes.PayrollTypes.Contains(t):
+            { var d = await ws.Services.Payroll.GetAsync(co, id); d.Header = Fresh(d.Header); await ws.Services.Payroll.SaveAsync(d, false); break; }
+            case var t when DocumentTypes.ClosingTypes.Contains(t):
+            { var d = await ws.Services.Closing.GetAsync(co, id); d.Header = Fresh(d.Header); await ws.Services.Closing.SaveAsync(d, false); break; }
+            default:
+            {
+                var d = await ws.Services.ManualOperations.GetAsync(co, id);
+                await ws.Services.ManualOperations.SaveAsync(new ManualOperation { Header = Fresh(d.Header), Lines = d.Lines.Select(l => l.Clone()).ToList() });
+                break;
+            }
+        }
+    }
 
     private static async Task<MdiView> LoadAsync(Workspace ws, Guid id, string docType, bool copy)
     {
