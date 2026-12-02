@@ -956,6 +956,29 @@ public class ShellTests
         await Task.Delay(200);
         Snap(main, "45_nota_ials21.png");
 
+        // IU17: impozitul unic (7% din vânzări / 30% × salariați × salariul mediu), cu anexa ponderii activității în parc
+        var iu = await services.Tax.GenerateAsync(co.Id, "IU17", new DateOnly(2026, 5, 1));
+        iu = await services.Tax.SaveManualAsync(co.Id, iu.Id, new Dictionary<string, decimal> { ["020.4"] = 15000 }, null);
+        await TaxDeclarationView.OpenAsync(main.Workspace, iu.Id);
+        var uv = (TaxDeclarationView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => uv.GetVisualDescendants().OfType<DataGrid>().FirstOrDefault()?.ItemsSource is IEnumerable<TaxDeclarationView.BoxRow> r
+                              && r.Any(x => x.Code == "030.6"));
+        await Task.Delay(200);
+        Snap(main, "46_declaratia_iu17.png");
+
+        // ISAPTI17: nota anuală a rezidentului parcului IT (col.1–5), din calculele de salariu contabilizate
+        var isa = await services.Tax.GenerateAsync(co.Id, "ISAPTI17", new DateOnly(2026, 1, 1));
+        await TaxDeclarationView.OpenAsync(main.Workspace, isa.Id);
+        var sv = (TaxDeclarationView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => sv.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.ItemsSource is IEnumerable<TabItem> ti
+                              && ti.Any(t => (t.Header as string)?.StartsWith("ISAPTI17 — înscrieri") == true));
+        sv.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 1;
+        await WaitUntil(() => sv.GetVisualDescendants().OfType<DataGrid>().Any(g => g.Columns.Any(c => c.Header as string == Isapti17.Months) && g.IsVisible));
+        await Task.Delay(200);
+        Snap(main, "47_nota_isapti17.png");
+
         // calendarul fiscal: TVA12 lunar (plătitor de TVA), VEN12 anual
         var cal = new TaxCalendarView(main.Workspace);
         main.Host.Open(cal);

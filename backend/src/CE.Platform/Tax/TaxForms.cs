@@ -62,7 +62,7 @@ public sealed record TaxFormDef(
 }
 
 /// <summary>
-/// Registrul formularelor (D-069). Structura TVA12, VEN12, IPC21, IRM19 și IALS21 este preluată din formularele și instrucțiunile oficiale
+/// Registrul formularelor (D-069). Structura TVA12, VEN12, IPC21, IRM19, IALS21 și IU17 este preluată din formularele și instrucțiunile oficiale
 /// publicate pe sfs.md (citite la 01.12.2026, vezi docs/TAX_FORM_VERSIONS.md); celelalte formulare sunt înregistrate, dar nu se generează
 /// până la implementarea structurii lor oficiale — nu se inventează rânduri.
 /// </summary>
@@ -192,16 +192,57 @@ public static class TaxForms
         ],
         "până la 25 ianuarie a anului următor (presa fiscală, monitorul.fisc.md — de confirmat cu art.92 din Codul fiscal)", AnnualDeadline: (1, 25));
 
+    /// <summary>
+    /// IU17: impozitul unic al rezidenților parcurilor IT (lunar). Cotele 7% (codul 010) și 30% (codul 020) sunt tipărite în formularul oficial.
+    /// Rândurile A… sunt anexa „Indicatorii ce țin de determinarea ponderii activității desfășurate în parc”.
+    /// </summary>
+    public static readonly TaxFormDef Iu17Form = new(
+        "IU17", "Declarația cu privire la impozitul unic (Forma IU17)",
+        "Formular aplicabil din decembrie 2024 (sfs.md, publicat 06.03.2025)",
+        "Anexa nr.1 (formular) și anexa nr.2 (modul de completare) la Ordinul Ministerului Finanțelor nr.135 din 06.11.2017, în redacția în vigoare",
+        "https://sfs.md/ro/formular/persoane_juridice", Monthly: true, Implemented: true, null,
+        [
+            new("011.3", "Cod 011 col.3 — venitul din vânzări (contul 611) al lunii, art.369 alin.(1)", BoxKind.Computed),
+            new("012.3", "Cod 012 col.3 — suma ajustării venitului din vânzări, art.226²³ alin.(1)", BoxKind.Manual),
+            new("010.3", "Cod 010 col.3 — total venituri din vânzări (011 + 012)", BoxKind.Formula, "011.3+012.3"),
+            new("010.6", "Cod 010 col.6 — impozitul unic: col.3 × 7%", BoxKind.Formula, "010.3*#7/#100"),
+            new("020.3", "Cod 020 col.3 — numărul de salariați angajați prin contract de muncă în luna gestionară", BoxKind.Computed,
+                Hint: "din fișele angajaților: angajați cel puțin o zi în lună"),
+            new("020.4", "Cod 020 col.4 — salariul mediu lunar pe economie, prognozat pentru anul de gestiune (lei)", BoxKind.Manual,
+                Hint: "valoarea în vigoare la data completării — o introduce contabilul; se preia din declarația lunii precedente"),
+            new("020.6", "Cod 020 col.6 — impozitul unic: col.3 × col.4 × 30%", BoxKind.Formula, "020.3*020.4*#30/#100"),
+            new("030.6", "Cod 030 col.6 — suma impozitului unic spre plată (maximul dintre 010 și 020, col.6)", BoxKind.Formula, "max(010.6,020.6)"),
+            new("CTRL", "Suma de control (rândul 030, col.6)", BoxKind.Formula, "030.6"),
+            new("A1.3", "Anexă rând 1 col.3 — venitul din vânzări din declarație (cod 010 col.3), luna", BoxKind.Formula, "010.3"),
+            new("A2.3", "Anexă rând 2 col.3 — venitul din serviciile / lucrările permise în parc (art.8 al Legii parcurilor IT), luna", BoxKind.Manual),
+            new("A3.3", "Anexă rând 3 col.3 — ponderea activității în parc, % (rând 2 : rând 1 × 100)", BoxKind.Formula, "A2.3*#100/A1.3"),
+            new("A1.4p", "Calcul intermediar (nu e rând al formularului): venitul din vânzări de la începutul anului, fără ajustarea lunii curente", BoxKind.Computed),
+            new("A1.4", "Anexă rând 1 col.4 — venitul din vânzări de la începutul anului", BoxKind.Formula, "A1.4p+012.3"),
+            new("A2.4", "Anexă rând 2 col.4 — venitul din activitățile permise în parc, de la începutul anului", BoxKind.Manual),
+            new("A3.4", "Anexă rând 3 col.4 — ponderea activității în parc de la începutul anului, %", BoxKind.Formula, "A2.4*#100/A1.4"),
+        ],
+        "până la data de 25 a lunii următoare perioadei fiscale (de confirmat)");
+
+    /// <summary>ISAPTI17: numărul de înscrieri, totalul col.4 și suma de control; înscrierile col.1–5 sunt anexa <see cref="Isapti17.Annex"/>.</summary>
+    public static readonly TaxFormDef Isapti17Form = new(
+        "ISAPTI17", "Nota de informare privind plățile salariale efectuate de către rezidentul parcului pentru tehnologia informației în folosul angajaților (Forma ISAPTI17)",
+        "Formular publicat de SFS la 22.12.2022 (sfs.md)",
+        "Anexa nr.3 (formular) și anexa nr.4 (modul de completare) la Ordinul Ministerului Finanțelor nr.135 din 06.11.2017",
+        "https://sfs.md/ro/formular/persoane_juridice", Monthly: false, Implemented: true, null,
+        [
+            new("NR", "Numărul de înscrieri", BoxKind.Computed),
+            new("T4", "Total col.4 — suma venitului din plățile salariale (lei)", BoxKind.Computed,
+                Hint: "în program: salariul brut din calculele contabilizate pentru lunile anului"),
+            new("CTRL", "Suma de control (suma totală pe notă, col.4)", BoxKind.Formula, "T4"),
+        ],
+        "termenul nu este indicat în formular și în modul de completare — programul propune 25 martie a anului următor (de confirmat)");
+
     private static TaxFormDef Registered(string code, string title, string version, string reason, bool monthly) =>
         new(code, title, version, "vezi docs/TAX_FORM_VERSIONS.md", "https://sfs.md/ro/formular/persoane_juridice", monthly, false, reason, [], "de stabilit din instrucțiunea oficială");
 
     public static readonly TaxFormDef[] All =
     [
-        Tva12, Ven12, Ipc21, Irm19Form, Ials21Form,
-        Registered("IU17", "Declarația cu privire la impozitul unic (Forma IU17)",
-            "aplicabilă din decembrie 2024 (sfs.md)", "Formularul oficial este publicat pe sfs.md; structura lui nu este încă implementată în program.", true),
-        Registered("ISAPTI17", "Nota de informare privind salariul și alte plăți ale rezidentului parcului IT (Forma ISAPTI17)",
-            "publicată 15.02.2021 (sfs.md)", "Formularul oficial este publicat pe sfs.md; structura lui nu este încă implementată în program.", true),
+        Tva12, Ven12, Ipc21, Irm19Form, Ials21Form, Iu17Form, Isapti17Form,
         Registered("SIMM24", "SIMM24", "—", "Formularul nu apare în lista oficială sfs.md/ro/formular/persoane_juridice (verificat 01.12.2026); nu se inventează.", false),
         Registered("UNIF25", "UNIF25", "—", "Formularul nu apare în lista oficială sfs.md/ro/formular/persoane_juridice (verificat 01.12.2026); nu se inventează.", false),
     ];
@@ -219,6 +260,7 @@ public static class TaxForms
         [Irm19.Annex] = Irm19.Columns,
         [Ials21.Annex] = Ials21.Columns,
         [Ials21.DependentsAnnex] = [Ials21.DNr, Ials21.DEmployee, Ials21.DN, Ials21.DH],
+        [Isapti17.Annex] = Isapti17.Columns,
     };
 
     /// <summary>Coloanele vizibile ale unei anexe, în ordinea oficială (cheile „@…” sunt interne).</summary>
@@ -249,11 +291,21 @@ public static class TaxForms
         }
     }
 
-    /// <summary>Evaluator minimal: termeni separați prin + și -, fiecare termen un produs/cât; max(expr,0).</summary>
+    /// <summary>Evaluator minimal: termeni separați prin + și -, fiecare termen un produs/cât; max(a,b) pe toată expresia.</summary>
     public static decimal Eval(string expr, Func<string, decimal> get)
     {
         expr = expr.Replace(" ", "");
-        if (expr.StartsWith("max(") && expr.EndsWith(",0)")) return Math.Max(Eval(expr[4..^3], get), 0m);
+        if (expr.StartsWith("max(") && expr.EndsWith(')'))
+        {
+            int depth = 0, comma = -1;
+            for (var i = 4; i < expr.Length - 1; i++)
+            {
+                if (expr[i] == '(') depth++;
+                else if (expr[i] == ')') depth--;
+                else if (expr[i] == ',' && depth == 0) { comma = i; break; }
+            }
+            if (comma > 0) return Math.Max(Eval(expr[4..comma], get), Eval(expr[(comma + 1)..^1], get));
+        }
         decimal total = 0; var sign = 1; var term = "";
         foreach (var ch in expr + "+")
         {

@@ -12,7 +12,9 @@ Realizat:
 
 IRM19 implementată (D-075): înscrieri din fișele angajaților și manuale, clasificatoarele oficiale, termenul de 10 zile lucrătoare, calendar pe evenimente.
 IALS21 implementată (D-076): nota anuală din salariile contabilizate, scutirile defalcate P/M/Sm/N, anexa persoanelor întreținute, clasificatorul țărilor.
-Neimplementate (explicat în documentație): IU17, ISAPTI17 (formulare publicate, structura de implementat); SIMM24, UNIF25 (nepublicate pe sfs.md); transmiterea electronică (fără API/XSD public); anexele de ajustare VEN12 1D–7D ca tabele detaliate; celelalte coduri de venit din IPC21.
+IU17 implementată (D-077): 7% din vânzări (611) / 30% × salariați × salariul mediu, maximul, anexa ponderii activității în parc.
+ISAPTI17 implementată (D-078): nota anuală a rezidentului parcului IT, col.1–5 din salariile contabilizate, total și suma de control.
+Neimplementate (explicat în documentație): SIMM24, UNIF25 (nepublicate pe sfs.md); transmiterea electronică (fără API/XSD public); anexele de ajustare VEN12 1D–7D ca tabele detaliate; celelalte coduri de venit din IPC21.
 
 ## 2026-12-01 — Jurnalul general repartizat pe jurnale ✅
 

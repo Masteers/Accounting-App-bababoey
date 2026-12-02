@@ -11,7 +11,7 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
 {
     private const string Columns = """
         id, name, full_name, legal_form, fiscal_code, vat_code, is_vat_payer, legal_address, postal_address,
-        phone, email, tax_inspectorate, functional_currency, country, locality, cuatm, caem, cnas_code, registration_date,
+        phone, email, tax_inspectorate, functional_currency, country, locality, cuatm, caem, cnas_code, it_park_code, registration_date,
         is_active, tax_regime, is_marked_deleted, row_version
         """;
 
@@ -55,11 +55,11 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
                     await c.ExecuteAsync("""
                         insert into core.company (id, name, full_name, legal_form, fiscal_code, vat_code, is_vat_payer,
                                legal_address, postal_address, phone, email, tax_inspectorate, functional_currency,
-                               country, locality, cuatm, caem, cnas_code, registration_date, is_active, tax_regime,
+                               country, locality, cuatm, caem, cnas_code, it_park_code, registration_date, is_active, tax_regime,
                                is_marked_deleted, created_by, row_version)
                         values (@Id, @Name, @FullName, @LegalForm, @FiscalCode, @VatCode, @IsVatPayer,
                                @LegalAddress, @PostalAddress, @Phone, @Email, @TaxInspectorate, @FunctionalCurrency,
-                               @Country, @Locality, @Cuatm, @Caem, @CnasCode, @RegistrationDate, @IsActive, @TaxRegime,
+                               @Country, @Locality, @Cuatm, @Caem, @CnasCode, @ItParkCode, @RegistrationDate, @IsActive, @TaxRegime,
                                false, @uid, 1)
                         """, new DynamicParameters(company).Also(p => p.Add("uid", user.Id)), tx);
                     if (!user.IsAdmin)  // cine creează firma primește acces la ea
@@ -80,7 +80,7 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
                     update core.company set name=@Name, full_name=@FullName, legal_form=@LegalForm, fiscal_code=@FiscalCode,
                            vat_code=@VatCode, is_vat_payer=@IsVatPayer, legal_address=@LegalAddress, postal_address=@PostalAddress,
                            phone=@Phone, email=@Email, tax_inspectorate=@TaxInspectorate, functional_currency=@FunctionalCurrency,
-                           country=@Country, locality=@Locality, cuatm=@Cuatm, caem=@Caem, cnas_code=@CnasCode,
+                           country=@Country, locality=@Locality, cuatm=@Cuatm, caem=@Caem, cnas_code=@CnasCode, it_park_code=@ItParkCode,
                            registration_date=@RegistrationDate, is_active=@IsActive, tax_regime=@TaxRegime,
                            updated_at=now(), updated_by=@uid, row_version=row_version+1
                      where id=@Id
@@ -106,7 +106,7 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
         var src = await GetAsync(sourceId, ct);
         var copy = src.Clone();
         copy.Id = Guid.Empty; copy.RowVersion = 0; copy.Name = newName; copy.FiscalCode = null; copy.VatCode = null; copy.IsVatPayer = false;
-        copy.CnasCode = null; copy.RegistrationDate = null; copy.IsActive = true; copy.IsMarkedDeleted = false;
+        copy.CnasCode = null; copy.ItParkCode = null; copy.RegistrationDate = null; copy.IsActive = true; copy.IsMarkedDeleted = false;
         var created = await SaveAsync(copy, ct);
         await db.InTransactionAsync(async (c, tx) =>
         {

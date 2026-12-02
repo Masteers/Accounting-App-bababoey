@@ -152,6 +152,7 @@ public sealed class CompanyFormView : MdiView
     private readonly TextBox _cuatm = FormBuilder.Text(4, "4 cifre");
     private readonly TextBox _caem = FormBuilder.Text(20);
     private readonly TextBox _cnas = FormBuilder.Text(20);
+    private readonly TextBox _itPark = FormBuilder.Text(20);
     private readonly CalendarDatePicker _regDate = new() { SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "dd.MM.yyyy", Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly CheckBox _active = new() { Content = "Firmă activă" };
     private readonly ComboBox _regime = new() { Width = 420, HorizontalAlignment = HorizontalAlignment.Left, ItemsSource = Company.TaxRegimes.Select(r => r.Name).ToList() };
@@ -195,6 +196,7 @@ public sealed class CompanyFormView : MdiView
             .Row("Codul localității (CUATM):", _cuatm)
             .Row("Genul principal de activitate (CAEM):", _caem)
             .Row("Codul CNAS:", _cnas)
+            .Row("Codul rezidentului parcului IT:", _itPark)
             .Row("", new TextBlock { Foreground = Avalonia.Media.Brushes.DimGray, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 460,
                 Text = "Codurile CUATM, CAEM și CNAS apar în antetul declarațiilor (IPC21, VEN12). Regimul fiscal decide ce declarații sunt obligatorii " +
                        "(ex. ISAPTI17 doar pentru rezidenții parcurilor IT). Conturile bancare ale firmei: Nomenclatoare → Conturi bancare ale firmei." })
@@ -235,7 +237,7 @@ public sealed class CompanyFormView : MdiView
 
         Fill();
         foreach (var tb in new[] { _name, _fullName, _fiscalCode, _vatCode, _legalAddress, _postalAddress, _phone, _email, _inspectorate, _currency, _director, _chiefAccountant, _cashier,
-                     _country, _locality, _cuatm, _caem, _cnas })
+                     _country, _locality, _cuatm, _caem, _cnas, _itPark })
             tb.IsReadOnly = !canEdit;
         _isVatPayer.IsEnabled = canEdit;
         _legalForm.IsEnabled = canEdit;
@@ -249,7 +251,7 @@ public sealed class CompanyFormView : MdiView
         _name.Text, _fullName.Text, _legalForm.SelectedItem as string, _fiscalCode.Text, _vatCode.Text, _isVatPayer.IsChecked.ToString(),
         _legalAddress.Text, _postalAddress.Text, _phone.Text, _email.Text, _inspectorate.Text, _currency.Text,
         _director.Text, _chiefAccountant.Text, _cashier.Text,
-        _country.Text, _locality.Text, _cuatm.Text, _caem.Text, _cnas.Text, _regDate.SelectedDate?.ToString("yyyy-MM-dd"), _active.IsChecked.ToString(), _regime.SelectedIndex.ToString(),
+        _country.Text, _locality.Text, _cuatm.Text, _caem.Text, _cnas.Text, _itPark.Text, _regDate.SelectedDate?.ToString("yyyy-MM-dd"), _active.IsChecked.ToString(), _regime.SelectedIndex.ToString(),
     }.Select(Norm));
 
     private bool IsDirty => Snapshot() != _savedSnapshot;
@@ -277,6 +279,7 @@ public sealed class CompanyFormView : MdiView
         _cuatm.Text = _company.Cuatm;
         _caem.Text = _company.Caem;
         _cnas.Text = _company.CnasCode;
+        _itPark.Text = _company.ItParkCode;
         _regDate.SelectedDate = _company.RegistrationDate?.ToDateTime(TimeOnly.MinValue);
         _active.IsChecked = _company.IsActive;
         _regime.SelectedIndex = Math.Max(0, Array.FindIndex(Company.TaxRegimes, r => r.Code == _company.TaxRegime));
@@ -331,6 +334,7 @@ public sealed class CompanyFormView : MdiView
         c.Cuatm = _cuatm.Text;
         c.Caem = _caem.Text;
         c.CnasCode = _cnas.Text;
+        c.ItParkCode = _itPark.Text;
         c.RegistrationDate = _regDate.SelectedDate is { } rd ? DateOnly.FromDateTime(rd) : null;
         c.IsActive = _active.IsChecked == true;
         c.TaxRegime = Company.TaxRegimes[Math.Max(0, _regime.SelectedIndex)].Code;

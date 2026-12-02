@@ -115,9 +115,71 @@ Sursa: anexele nr.1 (formularul), nr.2 (modul de completare) și nr.3 (clasifica
   - col.15 = 0, pentru că nu se calculează contribuții individuale CNAS;
   - nu tratează alte surse de venit decât SAL, zilierii sau taxiurile.
 
+## IU17 — impozitul unic al rezidenților parcurilor IT (lunar)
+
+Sursa: anexa nr.1 (formularul) și anexa nr.2 (modul de completare) la Ordinul MF nr.135 din 06.11.2017, în redacția publicată pe sfs.md (formular aplicabil din decembrie 2024) — D-077.
+
+| Cod / rând | Sursa în program |
+|---|---|
+| 011 col.3 | rulajul net creditor al contului **611** în lună, fără închiderea prin 351 (instrucțiunea, pct.9¹); „Arată sursa sumei” deschide documentele |
+| 012 col.3 | manual — ajustarea venitului din vânzări (art.226²³ alin.(1)) |
+| 010 col.3 / col.6 | 011 + 012; impozitul = col.3 × **7%** (cota tipărită în formular) |
+| 020 col.3 | angajații din fișe cu contract activ cel puțin o zi în lună (angajați până la sfârșitul lunii, neeliberați înainte de începutul ei) |
+| 020 col.4 | manual — salariul mediu lunar pe economie prognozat; se preia din declarația lunii precedente a aceluiași an |
+| 020 col.6 | col.3 × col.4 × **30%** |
+| 030 col.6, suma de control | maximul dintre 010 col.6 și 020 col.6 |
+| Anexă rând 1–3, col.3 | venitul din vânzări al lunii (= 010 col.3), venitul din activitățile permise în parc (manual), ponderea % |
+| Anexă rând 1–3, col.4 | aceleași de la începutul anului: 611 de la 1 ianuarie + ajustările (012) din declarațiile IU17 precedente ale anului + ajustarea lunii; rândul 2 manual |
+
+- Fișa firmei are câmpul nou **„Codul rezidentului parcului IT”** (migrarea 0019).
+- **Verificări blocante:**
+  - codul rezidentului lipsă;
+  - salariul mediu (020 col.4) necompletat;
+  - 010 ≠ 011 + 012;
+  - 030 nu este maximul dintre 010 și 020;
+  - rândul 2 al anexei mai mare decât rândul 1.
+- **Avertismente:**
+  - firma nu are regimul „parc IT”;
+  - CUATM, CAEM sau subdiviziunea SFS lipsă;
+  - rândul 2 al anexei necompletat;
+  - numărul salariaților din fișe diferă de numărul angajaților din calculul salariului al lunii.
+- **Ce nu face programul:**
+  - nu știe ce venituri provin din activitățile permise de art.8 al Legii parcurilor IT (rândul 2 al anexei e manual);
+  - col.4 a anexei pornește de la 1 ianuarie, nu de la data dobândirii statutului de rezident în anul curent;
+  - nu verifică vreun prag al ponderii, pentru că nu am citit pragul în textul legii.
+
+
+## ISAPTI17 — nota de informare a rezidentului parcului IT (anuală)
+
+Sursa: anexa nr.3 (formularul) și anexa nr.4 (modul de completare) la Ordinul MF nr.135 din 06.11.2017, PDF-urile publicate pe sfs.md (22.12.2022) — D-078. Formularul are 5 coloane, rândul „Total” (doar col.4) și suma de control (= totalul col.4).
+
+| Coloana / rubrica | Sursa în program |
+|---|---|
+| Antet: denumirea, codul fiscal, CAEM, codul rezidentului parcului, CUATM, subdiviziunea SFS, anul | fișa firmei (Organizații → Date fiscale); anul = perioada declarației |
+| col.1 Nr. crt. | numerotare consecutivă |
+| col.2 Codul fiscal al angajatului | IDNP din fișa angajatului |
+| col.3 Numele și prenumele | fișa angajatului |
+| col.4 Suma venitului din plățile salariale | salariul **brut** din calculele de salariu contabilizate ale lunilor anului |
+| col.5 Nr. de luni de activitate în parc | numărul lunilor anului cu salariu calculat (brut ≠ 0) |
+| Total col.4, suma de control, numărul de înscrieri | totalurile înscrierilor |
+
+- **Verificări blocante:**
+  - codul rezidentului parcului lipsă;
+  - IDNP (col.2) lipsă sau nu are 13 cifre;
+  - col.5 nu este între 1 și 12;
+  - suma de control diferă de totalul col.4.
+- **Avertismente:**
+  - firma nu are regimul „parc IT”;
+  - CUATM, CAEM sau subdiviziunea SFS lipsă;
+  - nu există salarii contabilizate în an.
+- **De confirmat de contabil:**
+  - **termenul**: formularul și modul de completare nu îl indică; programul propune 25 martie a anului următor;
+  - col.4 cere plățile *efectuate*; programul ia salariul **calculat** (brut), ca la IALS21, deci plățile făcute în ianuarie pentru decembrie nu sunt mutate între ani;
+  - col.5 numără lunile cu salariu calculat, nu și lunile fără plăți în care angajatul a lucrat la rezidentul parcului.
+
 ## Formularele neimplementate
 
-IU17, ISAPTI17 au formulare oficiale publicate, dar structura lor nu este încă implementată; SIMM24 și UNIF25 nu sunt publicate pe sfs.md. Ele apar în listă și în calendar (după regimul firmei), iar generarea lor este refuzată cu explicația, fără a inventa rânduri.
+ISAPTI17 au formulare oficiale publicate, dar structura lor nu este încă implementată; SIMM24 și UNIF25 nu sunt publicate pe sfs.md. Ele apar în listă și în calendar (după regimul firmei), iar generarea lor este refuzată cu explicația, fără a inventa rânduri.
 
 ## Calendarul fiscal
 

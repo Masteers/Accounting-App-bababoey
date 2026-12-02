@@ -125,6 +125,8 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
                 case "IPC21": await Ipc21Async(c, decl); break;
                 case "IRM19": await Irm19Async(c, decl, last); break;
                 case "IALS21": await Ials21Async(c, decl); break;
+                case "IU17": await Iu17Async(c, decl, last is null); break;
+                case "ISAPTI17": await Isapti17Async(c, decl); break;
             }
         }
         TaxForms.ApplyFormulas(form, decl.Boxes);
@@ -380,6 +382,90 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
         Box(d, "T16", Sum(Ials21.Tax), "calculele de salariu contabilizate, impozitul pe venit reținut", docs);
     }
 
+    /// <summary>
+    /// IU17: venitul din vânzări = rulajul net creditor al contului 611 în lună (fără închiderea prin 351, instrucțiunea pct.9¹);
+    /// numărul de salariați = angajații cu contract activ cel puțin o zi în lună (fișele angajaților); salariul mediu prognozat se preia
+    /// din declarația lunii precedente a aceluiași an; venitul cumulat al anexei = 611 de la începutul anului + ajustările lunilor precedente.
+    /// </summary>
+    private async Task Iu17Async(NpgsqlConnection c, TaxDeclaration d, bool firstVersion)
+    {
+        const string sales = """
+            select coalesce(sum(case when ca.code like '611%' then e.amount else 0 end) - sum(case when da.code like '611%' then e.amount else 0 end), 0)
+              from acc.entry e
+              join acc.account da on da.id = e.debit_account_id
+              join acc.account ca on ca.id = e.credit_account_id
+             where e.company_id = @co and e.entry_date between @from and @to and da.code not like '351%' and ca.code not like '351%'
+            """;
+        var docs = (await c.QueryAsync<Guid>("""
+            select distinct e.document_id from acc.entry e join acc.account da on da.id = e.debit_account_id join acc.account ca on ca.id = e.credit_account_id
+             where e.company_id = @co and e.entry_date between @from and @to and (ca.code like '611%' or da.code like '611%')
+               and da.code not like '351%' and ca.code not like '351%' and e.document_id is not null
+            """, new { co = d.CompanyId, from = d.PeriodStart, to = d.PeriodEnd })).ToList();
+        Box(d, "011.3", await c.ExecuteScalarAsync<decimal>(sales, new { co = d.CompanyId, from = d.PeriodStart, to = d.PeriodEnd }),
+            "rulajul net creditor al contului 611 în lună (fără închiderea prin 351)", docs);
+        var staff = await c.ExecuteScalarAsync<int>("""
+            select count(*) from ref.employee e join ref.analytic a on a.id = e.id
+             where a.company_id = @co and not a.is_marked_deleted and e.hire_date <= @to and (e.dismissal_date is null or e.dismissal_date >= @from)
+            """, new { co = d.CompanyId, from = d.PeriodStart, to = d.PeriodEnd });
+        Box(d, "020.3", staff, "fișele angajaților: contract de muncă activ cel puțin o zi în lună");
+        var yearStart = new DateOnly(d.PeriodStart.Year, 1, 1);
+        var ytd = await c.ExecuteScalarAsync<decimal>(sales, new { co = d.CompanyId, from = yearStart, to = d.PeriodEnd });
+        var prior = (await c.QueryAsync<Row>(Select + """
+             where d.company_id=@co and d.form_code='IU17' and d.period_start >= @y and d.period_start < @start and d.status <> 'corrected'
+               and d.version = (select max(x.version) from tax.declaration x where x.company_id=d.company_id and x.form_code=d.form_code and x.period_start=d.period_start)
+            """, new { co = d.CompanyId, y = yearStart, start = d.PeriodStart })).Select(x => x.ToModel()).ToList();
+        Box(d, "A1.4p", ytd + prior.Sum(x => x["012.3"]),
+            $"contul 611 din {yearStart:dd.MM.yyyy} până la {d.PeriodEnd:dd.MM.yyyy}" + (prior.Count > 0 ? $" + ajustările (cod 012) din {prior.Count} declarații IU17 precedente ale anului" : ""));
+        if (firstVersion)
+        {
+            var prev = await PreviousAsync(d.CompanyId, "IU17", d.PeriodStart);
+            if (prev is not null && prev.PeriodStart.Year == d.PeriodStart.Year && prev["020.4"] != 0)
+                Box(d, "020.4", prev["020.4"], $"preluat din IU17 {prev.PeriodStart:MM/yyyy} (versiunea {prev.Version}) — verificați valoarea în vigoare");
+        }
+    }
+
+    /// <summary>
+    /// ISAPTI17: câte o înscriere pe angajat din calculele de salariu contabilizate ale lunilor anului: col.4 = salariul brut,
+    /// col.5 = numărul lunilor cu salariu calculat (lunile în care angajatul a activat la rezidentul parcului).
+    /// </summary>
+    private static async Task Isapti17Async(NpgsqlConnection c, TaxDeclaration d)
+    {
+        var lines = (await c.QueryAsync<Isapti17Line>("""
+            select dd.id as doc_id, h.month, l.employee_id, a.name, e.idnp, l.gross
+              from doc.payroll_line l
+              join doc.document dd on dd.id = l.document_id
+              join doc.payroll_header h on h.document_id = dd.id
+              join ref.analytic a on a.id = l.employee_id
+              left join ref.employee e on e.id = l.employee_id
+             where dd.company_id = @co and dd.doc_type = 'payroll' and dd.status = 'posted' and not dd.is_marked_deleted
+               and h.month between @f and @t
+             order by a.name, h.month
+            """, new { co = d.CompanyId, f = d.PeriodStart, t = d.PeriodEnd })).ToList();
+        static string Money(decimal v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        var rows = lines.GroupBy(l => l.EmployeeId).Select((g, i) => new Dictionary<string, string>
+        {
+            [Isapti17.Nr] = (i + 1).ToString(), [Isapti17.FiscalCode] = g.First().Idnp ?? "", [Isapti17.Name] = g.First().Name,
+            [Isapti17.Income] = Money(g.Sum(l => l.Gross)),
+            [Isapti17.Months] = g.Where(l => l.Gross != 0).Select(l => l.Month).Distinct().Count().ToString(),
+            ["@employee"] = g.Key.ToString(), ["@doc"] = g.Last().DocId.ToString(),
+        }).ToList();
+        d.Annexes[Isapti17.Annex] = rows;
+        var docs = lines.Select(l => l.DocId).Distinct().ToList();
+        Box(d, "NR", rows.Count, "numărul angajaților cu salarii calculate și contabilizate în an", docs);
+        Box(d, "T4", rows.Sum(r => decimal.Parse(r[Isapti17.Income], System.Globalization.CultureInfo.InvariantCulture)),
+            "calculele de salariu contabilizate (brutul), lunile anului", docs);
+    }
+
+    private sealed class Isapti17Line
+    {
+        public Guid DocId { get; set; }
+        public DateOnly Month { get; set; }
+        public Guid EmployeeId { get; set; }
+        public string Name { get; set; } = "";
+        public string? Idnp { get; set; }
+        public decimal Gross { get; set; }
+    }
+
     private sealed class Ials21Line
     {
         public Guid DocId { get; set; }
@@ -449,8 +535,9 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
 
         await using var c = await db.OpenAsync();
         var co = await c.QuerySingleAsync<(string Name, string? FiscalCode, string? Cuatm, string? Caem, string? CnasCode, bool IsVatPayer,
-            string? Phone, string? Email, string? TaxInspectorate)>(
-            "select name, fiscal_code, cuatm, caem, cnas_code, is_vat_payer, phone, email, tax_inspectorate from core.company where id=@id", new { id = d.CompanyId });
+            string? Phone, string? Email, string? TaxInspectorate, string TaxRegime, string? ItParkCode)>(
+            "select name, fiscal_code, cuatm, caem, cnas_code, is_vat_payer, phone, email, tax_inspectorate, tax_regime, it_park_code from core.company where id=@id",
+            new { id = d.CompanyId });
         if (string.IsNullOrEmpty(co.FiscalCode)) Block("Firma nu are cod fiscal (IDNO).");
         var drafts = await c.ExecuteScalarAsync<int>("""
             select count(*) from doc.document where company_id=@co and doc_date between @f and @t and status='draft' and not is_marked_deleted
@@ -500,6 +587,41 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
                         .Where(x => string.IsNullOrEmpty(r[x.Item1])).Select(x => x.Item2).ToList();
                     if (miss.Count > 0) Warn($"Tabelul nr.2, {r["Numele, prenumele"]}: lipsește {string.Join(", ", miss)} (fișa angajatului).");
                 }
+                break;
+            case "IU17":
+                if (co.TaxRegime != "it_park") Warn("Firma nu are regimul fiscal „rezident al parcului IT” (Organizații → Date fiscale); IU17 se prezintă de rezidenții parcurilor IT.");
+                if (string.IsNullOrWhiteSpace(co.ItParkCode)) Block("Lipsește codul de înregistrare al rezidentului parcului (Organizații → Date fiscale).");
+                if (string.IsNullOrEmpty(co.Cuatm)) Warn("Firma nu are codul localității (CUATM) — Organizații → Date fiscale.");
+                if (string.IsNullOrEmpty(co.Caem)) Warn("Firma nu are genul principal de activitate (CAEM).");
+                if (string.IsNullOrEmpty(co.TaxInspectorate)) Warn("Nu este indicată subdiviziunea Serviciului Fiscal de Stat (Organizații → inspectoratul fiscal).");
+                if (d["020.4"] <= 0) Block("Codul 020 col.4: nu este indicat salariul mediu lunar pe economie prognozat pentru anul de gestiune.");
+                if (d["010.3"] != d["011.3"] + d["012.3"]) Block("Codul 010 col.3 nu corespunde sumei codurilor 011 și 012.");
+                if (d["030.6"] != Math.Max(d["010.6"], d["020.6"])) Block("Codul 030 col.6 nu este maximul dintre codurile 010 și 020 col.6.");
+                if (d["010.3"] > 0 && d["A2.3"] == 0) Warn("Anexa, rândul 2: nu este indicat venitul din activitățile permise în parc (art.8 al Legii parcurilor IT).");
+                if (d["A2.3"] > d["A1.3"] || d["A2.4"] > d["A1.4"]) Block("Anexa: venitul din activitățile permise în parc (rândul 2) depășește venitul din vânzări (rândul 1).");
+                {
+                    var paid = await c.ExecuteScalarAsync<int>("""
+                        select count(distinct l.employee_id) from doc.payroll_line l join doc.document dd on dd.id = l.document_id
+                          join doc.payroll_header h on h.document_id = dd.id
+                         where dd.company_id = @co and dd.doc_type = 'payroll' and dd.status = 'posted' and not dd.is_marked_deleted and h.month = @m
+                        """, new { co = d.CompanyId, m = d.PeriodStart });
+                    if (paid > 0 && paid != (int)d["020.3"])
+                        Warn($"Codul 020: {d["020.3"]:0} salariați după fișe, dar calculul salariului lunii are {paid} angajați — verificați datele de angajare / eliberare.");
+                }
+                break;
+            case "ISAPTI17":
+                if (co.TaxRegime != "it_park") Warn("Firma nu are regimul fiscal „rezident al parcului IT” (Organizații → Date fiscale); ISAPTI17 se prezintă de rezidenții parcurilor IT.");
+                if (string.IsNullOrWhiteSpace(co.ItParkCode)) Block("Lipsește codul de înregistrare al rezidentului parcului (Organizații → Date fiscale).");
+                if (string.IsNullOrEmpty(co.Cuatm)) Warn("Firma nu are codul localității (CUATM) — Organizații → Date fiscale.");
+                if (string.IsNullOrEmpty(co.Caem)) Warn("Firma nu are genul principal de activitate (CAEM).");
+                if (string.IsNullOrEmpty(co.TaxInspectorate)) Warn("Nu este indicată subdiviziunea Serviciului Fiscal de Stat (Organizații → inspectoratul fiscal).");
+                var isa = d.Annexes.GetValueOrDefault(Isapti17.Annex) ?? [];
+                if (isa.Count == 0) Warn("Nu există calcule de salarii contabilizate în anul declarat.");
+                foreach (var r in isa)
+                    foreach (var (blocking, text) in Isapti17.Check(r)) issues.Add(new DeclarationIssue(blocking, text));
+                if (d["NR"] != isa.Count) Block("Numărul de înscrieri nu corespunde rândurilor notei.");
+                if (d["CTRL"] != isa.Sum(r => decimal.Parse(r[Isapti17.Income], System.Globalization.CultureInfo.InvariantCulture)))
+                    Block("Suma de control nu corespunde sumei col.4.");
                 break;
             case "IALS21":
                 if (string.IsNullOrEmpty(co.Cuatm)) Warn("Firma nu are codul localității (CUATM) — Organizații → Date fiscale.");

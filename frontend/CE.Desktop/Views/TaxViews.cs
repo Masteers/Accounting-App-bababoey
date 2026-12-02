@@ -246,7 +246,8 @@ public sealed class TaxDeclarationView : MdiView
                 var key = keys[i];
                 var c = new DataGridTextColumn { Header = key, Binding = new Avalonia.Data.Binding($"Cells[{i}]"), Width = DataGridLength.Auto };
                 if (key.StartsWith("Valoarea") || key.StartsWith("Suma") || key.StartsWith("Baza") || key.StartsWith("Contribuția") || key.StartsWith("Indemniza")
-                    || (name == Ials21.Annex && Array.IndexOf(Ials21.Columns, key) is >= 7 or 5 && key != Ials21.Country)) c.CellStyleClasses.Add("num");
+                    || (name == Ials21.Annex && Array.IndexOf(Ials21.Columns, key) is >= 7 or 5 && key != Ials21.Country)
+                    || key is Isapti17.Income or Isapti17.Months) c.CellStyleClasses.Add("num");
                 g.Columns.Add(c);
             }
             g.DoubleTapped += (_, _) =>
@@ -254,7 +255,7 @@ public sealed class TaxDeclarationView : MdiView
                 if ((g.SelectedItem as Irm19Row)?.Source is { } r && r.TryGetValue("@doc", out var id) && Guid.TryParse(id, out var doc))
                     _ = Guard(() => DocumentForms.OpenAsync(_ws, doc));
             };
-            tabs.Add(new TabItem { Header = name.StartsWith("IALS21") || name.StartsWith("Anexă") ? $"{name} ({rows.Count})" : $"{name.Split(' ')[0]} {name.Split(' ').ElementAtOrDefault(1)} ({rows.Count})", Content = g });
+            tabs.Add(new TabItem { Header = name.StartsWith("IALS21") || name.StartsWith("ISAPTI17") || name.StartsWith("Anexă") ? $"{name} ({rows.Count})" : $"{name.Split(' ')[0]} {name.Split(' ').ElementAtOrDefault(1)} ({rows.Count})", Content = g });
         }
         _tabs.ItemsSource = tabs;
         _tabs.SelectedIndex = 0;
@@ -347,7 +348,9 @@ public sealed class TaxDeclarationView : MdiView
                 line2 = $"   Cod CNAS: {c.CnasCode ?? "—"}   SFS: {c.TaxInspectorate ?? "—"}   Contact: {(contact.Length > 0 ? contact : "—")}\n" +
                         $"Evenimentele din {period}   Termen: {deadline:dd.MM.yyyy} ({form.DeadlineText})\n";
             }
-            else line2 = $"   Perioada fiscală: {period}   Termen: {form.Deadline(_d.PeriodEnd):dd.MM.yyyy} ({form.DeadlineText})\n";
+            else line2 = (form.Code is "IU17" or "ISAPTI17"
+                             ? $"\nCodul rezidentului parcului: {c.ItParkCode ?? "—"}   CAEM: {c.Caem ?? "—"}   CUATM: {c.Cuatm ?? "—"}   SFS: {c.TaxInspectorate ?? "—"}" : "")
+                         + $"   Perioada fiscală: {period}   Termen: {form.Deadline(_d.PeriodEnd):dd.MM.yyyy} ({form.DeadlineText})\n";
             _head.Text = $"{form.Title}\nOrganizația: {c.Name}, cod fiscal {c.FiscalCode ?? "—"}" + (c.VatCode is { } v ? $", cod TVA {v}" : "") + line2 +
                          $"Formularul: {form.Version}; {form.LegalAct}\nGenerată la {_d.GeneratedAt.ToLocalTime():dd.MM.yyyy HH:mm} de {_d.GeneratedBy}" +
                          (_d.Kind == "correction" ? "   — DECLARAȚIE DE CORECTARE" : "");

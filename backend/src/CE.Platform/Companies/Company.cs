@@ -25,6 +25,8 @@ public sealed class Company
     /// <summary>Genul principal de activitate (CAEM).</summary>
     public string? Caem { get; set; }
     public string? CnasCode { get; set; }
+    /// <summary>Codul de înregistrare al rezidentului parcului IT (antetul IU17).</summary>
+    public string? ItParkCode { get; set; }
     public DateOnly? RegistrationDate { get; set; }
     public bool IsActive { get; set; } = true;
     /// <summary>Regimul fiscal: general, it_park (rezident parc IT), single_tax (impozit unic), individual, other.</summary>
@@ -54,6 +56,7 @@ public sealed class Company
         Cuatm = Clean(Cuatm);
         Caem = Clean(Caem);
         CnasCode = Clean(CnasCode);
+        ItParkCode = Clean(ItParkCode);
         TaxRegime = string.IsNullOrWhiteSpace(TaxRegime) ? "general" : TaxRegime.Trim();
         FunctionalCurrency = (FunctionalCurrency ?? "").Trim().ToUpperInvariant();
     }

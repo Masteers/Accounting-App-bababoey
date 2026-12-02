@@ -345,6 +345,123 @@ public class TaxTests(PostgresFixture pg)
     }
 
     [Fact]
+    public void Iu17_formulas_take_the_maximum_of_the_two_bases()
+    {
+        var v = new Dictionary<string, BoxValue>();
+        void S(string c, decimal x) => v[c] = new BoxValue { Code = c, Value = x };
+        S("011.3", 100000); S("012.3", -2000); S("020.3", 2); S("020.4", 15000); S("A2.3", 49000); S("A1.4p", 150000); S("A2.4", 140000);
+        TaxForms.ApplyFormulas(TaxForms.Iu17Form, v);
+        Assert.Equal(98000m, v["010.3"].Value);
+        Assert.Equal(6860m, v["010.6"].Value);          // 98 000 × 7%
+        Assert.Equal(9000m, v["020.6"].Value);          // 2 × 15 000 × 30%
+        Assert.Equal((9000m, 9000m), (v["030.6"].Value, v["CTRL"].Value));
+        Assert.Equal(50m, v["A3.3"].Value);             // 49 000 : 98 000 × 100
+        Assert.Equal(148000m, v["A1.4"].Value);
+        Assert.Equal(7m, TaxForms.Eval("max(#3,#7)", _ => 0));
+        Assert.Equal(0m, TaxForms.Eval("max(#3-#7,0)", _ => 0));
+    }
+
+    [Fact]
+    public async Task Iu17_from_sales_account_and_employee_cards()
+    {
+        await using var t = await pg.CreateDatabaseAsync();
+        var b = await Books.CreateAsync(t);
+        var co = b.CompanyId;
+        var companies = new CompanyService(t.Db, b.S);
+        var company = await companies.GetAsync(co);
+        company.FiscalCode = "1003600000001"; company.TaxRegime = "it_park"; company.Cuatm = "0100"; company.Caem = "6201"; company.TaxInspectorate = "SFS Centru";
+        await companies.SaveAsync(company);
+        var cat = new CatalogService(t.Db, b.S);
+        var tax = new TaxDeclarationService(t.Db, b.S);
+        async Task Emp(string name, DateOnly hire, DateOnly? dismiss)
+        {
+            var e = new CatalogItem { Base = { KindCode = "employee", Name = name } };
+            e["hire_date"] = hire; e["dismissal_date"] = dismiss;
+            await cat.SaveAsync(co, "employee", e);
+        }
+        await Emp("Activ 1", new DateOnly(2025, 1, 1), null);
+        await Emp("Eliberat în martie", new DateOnly(2025, 1, 1), new DateOnly(2026, 3, 3));   // o zi în martie → se numără
+        await Emp("Eliberat în februarie", new DateOnly(2025, 1, 1), new DateOnly(2026, 2, 27));
+        await Emp("Angajat în aprilie", new DateOnly(2026, 4, 1), null);
+        await b.PostAsync(new DateOnly(2026, 2, 10), Books.L(b.A("221.1"), b.A("611.2"), 50000));
+        await b.PostAsync(new DateOnly(2026, 3, 12), Books.L(b.A("221.1"), b.A("611.2"), 100000));
+
+        var feb = await tax.GenerateAsync(co, "IU17", new DateOnly(2026, 2, 1));
+        Assert.Contains(feb.Issues, i => i.Blocking && i.Text.Contains("rezidentului parcului"));
+        Assert.Contains(feb.Issues, i => i.Blocking && i.Text.Contains("col.4"));
+        Assert.Equal((50000m, 3m), (feb["011.3"], feb["020.3"]));
+        Assert.NotEmpty(feb.Boxes["011.3"].Documents);
+        feb = await tax.SaveManualAsync(co, feb.Id, new Dictionary<string, decimal> { ["020.4"] = 15000, ["012.3"] = 1000, ["A2.3"] = 51000, ["A2.4"] = 51000 }, null);
+        Assert.Equal((51000m, 3570m, 13500m, 13500m), (feb["010.3"], feb["010.6"], feb["020.6"], feb["030.6"]));
+
+        company = await companies.GetAsync(co);
+        company.ItParkCode = "R-0001";
+        await companies.SaveAsync(company);
+        var mar = await tax.GenerateAsync(co, "IU17", new DateOnly(2026, 3, 1));
+        Assert.Equal((100000m, 2m, 15000m), (mar["011.3"], mar["020.3"], mar["020.4"]));      // salariul mediu preluat din februarie
+        Assert.Equal((7000m, 9000m, 9000m, 9000m), (mar["010.6"], mar["020.6"], mar["030.6"], mar["CTRL"]));
+        Assert.Equal(151000m, mar["A1.4"]);                                                     // 611 ianuarie–martie + ajustarea din februarie
+        Assert.Contains(mar.Issues, i => !i.Blocking && i.Text.Contains("rândul 2"));
+        Assert.DoesNotContain(mar.Issues, i => i.Blocking);
+        var bad = await tax.SaveManualAsync(co, mar.Id, new Dictionary<string, decimal> { ["020.4"] = 15000, ["012.3"] = 0, ["A2.3"] = 200000, ["A2.4"] = 0 }, null);
+        Assert.Contains(bad.Issues, i => i.Blocking && i.Text.Contains("depășește"));
+        Assert.Equal(new DateOnly(2026, 4, 25), (await tax.CalendarAsync(co, 2026)).Single(r => r.FormCode == "IU17" && r.PeriodStart.Month == 3).Deadline);
+    }
+
+    [Fact]
+    public async Task Isapti17_from_posted_payroll_of_the_year()
+    {
+        await using var t = await pg.CreateDatabaseAsync();
+        var b = await Books.CreateAsync(t);
+        var co = b.CompanyId;
+        var companies = new CompanyService(t.Db, b.S);
+        var company = await companies.GetAsync(co);
+        company.FiscalCode = "1003600000001"; company.TaxRegime = "it_park"; company.Cuatm = "0100"; company.Caem = "6201"; company.TaxInspectorate = "SFS Centru";
+        await companies.SaveAsync(company);
+        var cat = new CatalogService(t.Db, b.S);
+        var tax = new TaxDeclarationService(t.Db, b.S);
+        var pay = new PayrollService(t.Db, b.S);
+        await pay.EnsureDefaultsAsync(co);
+        var ana = new CatalogItem { Base = { KindCode = "employee", Name = "Ana Test" } };
+        ana["base_salary"] = 10000m; ana["hire_date"] = new DateOnly(2025, 1, 1); ana["idnp"] = "2000000000001";
+        await cat.SaveAsync(co, "employee", ana);
+        var ion = new CatalogItem { Base = { KindCode = "employee", Name = "Ion Fără Cod" } };
+        ion["base_salary"] = 8000m; ion["hire_date"] = new DateOnly(2026, 2, 1);
+        ion = await cat.SaveAsync(co, "employee", ion);
+        foreach (var month in new[] { new DateOnly(2026, 1, 1), new DateOnly(2026, 2, 1), new DateOnly(2026, 3, 1) })
+            await pay.SaveAsync(new PayrollDocument
+            {
+                Header = new DocumentHeader { CompanyId = co, DocType = DocumentTypes.Payroll, DocDate = month.AddMonths(1).AddDays(-1) },
+                Month = month, Lines = (await pay.FillAsync(co, month)).ToList(),
+            }, post: true);
+
+        var d = await tax.GenerateAsync(co, "ISAPTI17", new DateOnly(2026, 4, 1));
+        Assert.Equal((new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)), (d.PeriodStart, d.PeriodEnd));
+        var rows = d.Annexes[Isapti17.Annex];
+        Assert.Equal(2, rows.Count);
+        var a = rows.Single(r => r[Isapti17.Name] == "Ana Test");
+        Assert.Equal(("2000000000001", "30000.00", "3"), (a[Isapti17.FiscalCode], a[Isapti17.Income], a[Isapti17.Months]));
+        Assert.Equal("2", rows.Single(r => r[Isapti17.Name] == "Ion Fără Cod")[Isapti17.Months]);
+        Assert.Equal((2m, 46000m, 46000m), (d["NR"], d["T4"], d["CTRL"]));
+        Assert.NotEmpty(d.Boxes["T4"].Documents);
+        Assert.Contains(d.Issues, i => i.Blocking && i.Text.Contains("rezidentului parcului"));
+        Assert.Contains(d.Issues, i => i.Blocking && i.Text.Contains("Ion Fără Cod") && i.Text.Contains("col.2"));
+        Assert.Equal(TaxForms.ColumnsOf(Isapti17.Annex, rows).Order(), rows[0].Keys.Where(k => !k.StartsWith('@')).Order());
+
+        company = await companies.GetAsync(co);
+        company.ItParkCode = "R-0001";
+        await companies.SaveAsync(company);
+        ion["idnp"] = "2000000000002";
+        await cat.SaveAsync(co, "employee", ion);
+        var v2 = await tax.GenerateAsync(co, "ISAPTI17", new DateOnly(2026, 1, 1));
+        Assert.Equal(2, v2.Version);
+        Assert.DoesNotContain(v2.Issues, i => i.Blocking);
+        Assert.Equal(new DateOnly(2027, 3, 25), (await tax.CalendarAsync(co, 2026)).Single(r => r.FormCode == "ISAPTI17").Deadline);
+        Assert.Contains(Isapti17.Check(new Dictionary<string, string> { [Isapti17.FiscalCode] = "2000000000001", [Isapti17.Income] = "1.00", [Isapti17.Months] = "13" }),
+            x => x.Blocking && x.Text.Contains("col.5"));
+    }
+
+    [Fact]
     public async Task Company_duplicate_copies_configuration_not_identity_or_data()
     {
         await using var t = await pg.CreateDatabaseAsync();

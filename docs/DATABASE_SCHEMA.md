@@ -1,12 +1,12 @@
 # DATABASE_SCHEMA — schema bazei de date (PostgreSQL)
 
-## A. Schema implementată (stare la 2026-12-01, migrările 0001–0018)
+## A. Schema implementată (stare la 2026-12-01, migrările 0001–0019)
 
 Sursa de adevăr sunt fișierele din `migrations/` (aplicate automat la pornire, fiecare într-o tranzacție, cu sumă de control). Bani `numeric(18,2)`, cantități `numeric(18,4)`, cursuri `numeric(18,6)` — fără `float`.
 
 | Schemă | Tabel | Rol |
 |---|---|---|
-| `core` | `company`, `user_company`, `company_setting` | firme (rechizite, țară, localitate, CUATM, CAEM, cod CNAS, data înregistrării, activă, regim fiscal, valuta funcțională), accesul utilizatorilor, setări periodice (conducător, contabil-șef, casier) |
+| `core` | `company`, `user_company`, `company_setting` | firme (rechizite, țară, localitate, CUATM, CAEM, cod CNAS, codul rezidentului parcului IT (0019), data înregistrării, activă, regim fiscal, valuta funcțională), accesul utilizatorilor, setări periodice (conducător, contabil-șef, casier) |
 | `core` | `app_user`, `role`, `user_role` | utilizatori (PBKDF2), roluri și drepturi |
 | `core` | `accounting_period`, `numerator` | perioade închise (monoton), numerotarea documentelor pe tip/an |
 | `core` | `currency`, `currency_rate`, `payroll_param` | valute și cursuri BNM, parametrii de salarizare periodici |
