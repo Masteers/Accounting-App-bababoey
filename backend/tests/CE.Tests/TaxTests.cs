@@ -83,6 +83,31 @@ public class TaxTests(PostgresFixture pg)
     }
 
     [Fact]
+    public void Ipc21_other_income_sources_totals_control_sum_and_dividends_table()
+    {
+        var v = new Dictionary<string, BoxValue>();
+        void S(string c, decimal x) => v[c] = new BoxValue { Code = c, Value = x };
+        S("11.4", 20000); S("11.5", 2000); S("11.6", 1800);
+        S("21.4", 1000); S("21.5", 120);                // dobânzi
+        S("32.4", 5000);                                // arenda terenurilor agricole — fără col.5
+        S("41.4", 3000); S("41.5", 360);                // locațiune
+        S("42.4", 10000); S("42.5", 600);               // dividende
+        S("54.4", 4000); S("54.5", 240);                // dividende nerezident
+        S("T1.1.2024.3", 300000); S("T1.1.2024.4", 100000); S("T1.1.2024.6", 30000);
+        TaxForms.ApplyFormulas(TaxForms.Ipc21, v);
+        decimal V(string c) => v[c].Value;
+        Assert.Equal(43000m, V("61.4"));                // toate col.4, inclusiv codul 32
+        Assert.Equal(3320m, V("61.5"));
+        Assert.Equal(1800m, V("61.6"));
+        Assert.Equal(3320m - 360 - 600, V("CTRL"));     // 61.5 − (41…49, 491)
+        Assert.Equal(0.33m, V("T1.1.2024.5"));          // 100 000 / 300 000, două zecimale
+        Assert.Equal(9900m, V("T1.1.2024.7"));          // 0,33 × 30 000
+        Assert.Equal(0m, V("T1.1.2023.7"));
+        Assert.DoesNotContain(TaxForms.Ipc21.Boxes, b => b.Code == "32.5");
+        Assert.Equal(20, Ipc21Sources.Rows.Length);
+    }
+
+    [Fact]
     public async Task Tva12_ven12_ipc21_generate_validate_and_keep_versions()
     {
         await using var t = await pg.CreateDatabaseAsync();
@@ -197,6 +222,20 @@ public class TaxTests(PostgresFixture pg)
         Assert.True(ipc["11.5"] > 0 && ipc["11.6"] > 0 && ipc["T2.11"] > 0);
         Assert.Contains(ipc.Issues, i => !i.Blocking && i.Text.Contains("CPAS"));
         Assert.DoesNotContain(ipc.Issues, i => i.Blocking);
+
+        // celelalte coduri ale Tabelului nr.1 (manuale) și Tabelul nr.1.1: col.6 preluată din rândul 170 al VEN12 2025
+        var ipcBad = await tax.SaveManualAsync(co, ipc.Id, new Dictionary<string, decimal> { ["21.4"] = 100, ["21.5"] = 150, ["42.4"] = 1000, ["42.5"] = 60 }, null);
+        Assert.Contains(ipcBad.Issues, i => i.Blocking && i.Text.Contains("codul 21"));
+        Assert.Contains(ipcBad.Issues, i => !i.Blocking && i.Text.Contains("Tabelul nr.1.1"));
+        Assert.Equal(ipcBad["11.4"] + 1100m, ipcBad["61.4"]);
+        Assert.Equal(ipcBad["61.5"] - 60m, ipcBad["CTRL"]);
+        await b.PostAsync(new DateOnly(2025, 6, 1), Books.L(b.A("221.1"), b.A("611.2"), 1000));
+        var ven25 = await tax.GenerateAsync(co, "VEN12", new DateOnly(2025, 1, 1));
+        ven25 = await tax.SaveManualAsync(co, ven25.Id, new Dictionary<string, decimal> { ["110"] = 12 }, null);
+        Assert.Equal(120m, ven25["170"]);
+        var ipc2 = await tax.GenerateAsync(co, "IPC21", feb);
+        Assert.Equal(120m, ipc2["T1.1.2025.6"]);
+        Assert.Equal((150m, 1000m), (ipc2["21.5"], ipc2["42.4"]));          // valorile manuale se păstrează în versiunea nouă
 
         // formularele neimplementate nu se generează (nu se inventează structura)
         var ex = await Assert.ThrowsAsync<DomainException>(() => tax.GenerateAsync(co, "UNIF25", new DateOnly(2026, 1, 1)));

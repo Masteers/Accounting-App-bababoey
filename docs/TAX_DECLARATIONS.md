@@ -54,9 +54,12 @@ Verificări blocante (instrucțiunea, pct.8): perioada în viitor; 12 ≠ 1+3+5+
 
 ## IPC21 — reținerile la sursă (lunar)
 
-- **Tabelul nr.1, cod 11 (SAL)**: col.4 venitul calculat = salariul brut; col.5 impozitul reținut; col.6 primele CNAM reținute — din calculele de salariu **contabilizate** ale lunii; codul 61 (TOTAL) = codul 11 (celelalte coduri de venit nu sunt calculate de program).
+- **Tabelul nr.1, cod 11 (SAL)**: col.4 venitul calculat = salariul brut; col.5 impozitul reținut; col.6 primele CNAM reținute — din calculele de salariu **contabilizate** ale lunii; codul 61 (TOTAL) = suma tuturor codurilor (D-080).
+- **Celelalte coduri ale Tabelului nr.1** (21 DOB, 22 DOB BA, 31 PL, 32 PL s), 41 FOL, 42 DIV a), 43 RCS a), 44 ROY, 45 NOR, 46 PUB, 47 LIV, 48 CSM, 49 DON pf), 491 AGRAC, 51–56 nerezidenți): col.4 venitul și col.5 impozitul reținut se introduc **manual** (programul nu are documente pentru aceste plăți); la codul 32 col.5 nu există (X în formular); col.6 doar la codul 11. **Suma de control** = col.5 codul 61 − col.5 (codurile 41–49, 491), ca în formular.
+- **Tabelul nr.1.1** (dividende din profitul 2023–2025, art.87 alin.(11) CF) — filă separată: col.3 profitul până la impozitare și col.4 dividendele (manual); col.5 prorata = col.4 / col.3 rotunjită la două zecimale (instrucțiunea); col.6 = rândul 170 din VEN12 al anului (preluat automat dacă declarația există, modificabil); col.7 = col.5 × col.6.
+- Neimplementate: anexa la Tabelul nr.1 (repartizarea pe subdiviziuni) și bifele „recalculare după control” / „corectarea datelor persoanei asigurate”.
 - **Tabelul nr.2**: câte un rând pe angajat — nume, IDNP, CPAS, perioada (angajare/eliberare în cadrul lunii), categoria, tariful (parametrul CNAS al firmei), codul funcției, baza (brutul), indemnizația (0), contribuția CNAS.
-- Verificări: IDNP lipsă (blocant); CPAS, categoria, codul funcției lipsă (avertismente — fișa angajatului); CUATM, CAEM, cod CNAS ale firmei lipsă (avertismente).
+- Verificări: IDNP lipsă (blocant); CPAS, categoria, codul funcției lipsă (avertismente — fișa angajatului); CUATM, CAEM, cod CNAS ale firmei lipsă (avertismente); col.5 > col.4 la un cod de venit, dividende în Tabelul nr.1.1 fără profitul din col.3, Tabelul nr.1.1 completat de un rezident al parcului IT (blocante); venit fără impozit reținut, dividende fără Tabelul nr.1.1, col.6 a Tabelului 1.1 necompletată (avertismente).
 
 ## IRM19 — drepturile sociale și medicale aferente raporturilor de muncă (pe evenimente)
 

@@ -229,6 +229,16 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
     /// <summary>IPC21: tabelul 1 (codul SAL) și tabelul 2 (pe persoane asigurate) din calculele de salarii contabilizate ale lunii.</summary>
     private static async Task Ipc21Async(NpgsqlConnection c, TaxDeclaration d)
     {
+        // Tabelul nr.1.1 col.6 = rândul 170 din VEN12 al anului respectiv (ultima versiune necorectată), dacă există și boxa e necompletată
+        foreach (var y in new[] { 2023, 2024, 2025 })
+        {
+            if (d[$"T1.1.{y}.6"] != 0) continue;
+            var ven = (await c.QueryFirstOrDefaultAsync<Row>(Select + """
+                 where d.company_id=@co and d.form_code='VEN12' and d.period_start=@p and d.status <> 'corrected' order by d.version desc limit 1
+                """, new { co = d.CompanyId, p = new DateOnly(y, 1, 1) }))?.ToModel();
+            if (ven is not null && ven["170"] != 0)
+                d.Boxes[$"T1.1.{y}.6"] = new BoxValue { Code = $"T1.1.{y}.6", Value = ven["170"], Source = $"rândul 170 din VEN12 {y} (versiunea {ven.Version}) — se poate modifica" };
+        }
         var lines = (await c.QueryAsync<(Guid DocId, string Name, string? Idnp, string? Cpas, string? Category, string? Function, DateOnly? Hire, DateOnly? Dismiss,
             decimal Gross, decimal Tax, decimal Cnam, decimal Cnas)>("""
             select dd.id, a.name, e.idnp, e.cpas, e.insured_category, e.function_code, e.hire_date, e.dismissal_date,
@@ -583,6 +593,19 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
                 if (d["0101"] == 0 && d["0102"] == 0) Warn("Nu există venituri și cheltuieli în anul declarat.");
                 break;
             case "IPC21":
+                foreach (var r in Ipc21Sources.Rows.Where(r => r.Tax))
+                    if (d[$"{r.Row}.5"] > d[$"{r.Row}.4"]) Block($"Tabelul nr.1, codul {r.Row} ({r.Source}): impozitul reținut (col.5) depășește venitul (col.4).");
+                foreach (var r in Ipc21Sources.Rows.Where(r => r.Tax && r.Row is not ("51" or "52" or "53" or "54" or "55" or "56")))
+                    if (d[$"{r.Row}.4"] > 0 && d[$"{r.Row}.5"] == 0) Warn($"Tabelul nr.1, codul {r.Row} ({r.Source}): venit fără impozit reținut — verificați dacă reținerea nu se aplică.");
+                foreach (var y in new[] { "2023", "2024", "2025" })
+                {
+                    if (d[$"T1.1.{y}.4"] > 0 && d[$"T1.1.{y}.3"] <= 0) Block($"Tabelul nr.1.1, anul {y}: lipsește profitul până la impozitare (col.3) pentru dividendele achitate.");
+                    if (d[$"T1.1.{y}.4"] > 0 && d[$"T1.1.{y}.6"] == 0) Warn($"Tabelul nr.1.1, anul {y}: col.6 (rândul 170 din VEN12) nu este completată.");
+                }
+                if (co.TaxRegime == "it_park" && new[] { "2023", "2024", "2025" }.Any(y => d[$"T1.1.{y}.4"] != 0))
+                    Block("Tabelul nr.1.1 nu se completează de rezidenții parcurilor IT (instrucțiunea, Tabelul nr.1.1; art.87 alin.(11) CF).");
+                if (d["42.4"] + d["54.4"] > 0 && new[] { "2023", "2024", "2025" }.All(y => d[$"T1.1.{y}.4"] == 0) && co.TaxRegime != "it_park")
+                    Warn("S-au declarat dividende (codurile 42, 54): dacă sunt din profitul anilor 2023–2025, completați Tabelul nr.1.1.");
                 if (string.IsNullOrEmpty(co.Cuatm)) Warn("Firma nu are codul localității (CUATM) — Organizații → Date fiscale.");
                 if (string.IsNullOrEmpty(co.Caem)) Warn("Firma nu are codul genului principal de activitate (CAEM).");
                 if (string.IsNullOrEmpty(co.CnasCode)) Warn("Firma nu are codul CNAS.");
