@@ -571,7 +571,15 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
                 if (d["080"] > Math.Max(d["040"] - d["050"] - d["060"], 0)) Block("Rândul 080 depășește suma din rândul 070.");
                 if (d["040"] > 0 && d["050"] > decimal.Round(d["040"] * 0.05m, 2)) Block("Rândul 050 depășește limita (rândul 040 × 5%).");
                 if (d["040"] > 0 && d["060"] > decimal.Round(d["040"] * 0.002m, 2)) Block("Rândul 060 depășește limita (rândul 040 × 0,2%).");
-                if (d["020"] == 0 && d["030"] == 0) Warn("Ajustările fiscale (rândurile 020, 030 — anexele 1D, 2D) sunt zero: verificați dacă nu există venituri/cheltuieli de ajustat.");
+                if (d["020"] == 0 && d["030"] == 0) Warn("Ajustările fiscale (rândurile 020, 030 — anexele 1D, 2D) sunt zero: verificați dacă nu există venituri/cheltuieli de ajustat (filele „Anexa 1D”, „Anexa 2D”).");
+                if (d["2.1D.03045.4"] > d["2.1D.03043.4"])
+                    Warn($"Anexa 2.1D: cheltuielile de reprezentanță ({d["2.1D.03045.4"]:N2}) depășesc limita de {d["2.1D.03043.3"]:0.##}% din venitul brut ({d["2.1D.03043.4"]:N2}); diferența se adaugă la venitul impozabil prin rândul 0304 din anexa 2D.");
+                if (d["7D.16018"] > 0 && d["7D.16012"] == 0) Block("Anexa 7D: impozitul achitat în străinătate (16018) este completat, dar venitul obținut în străinătate (16012) nu.");
+                if (d["7D.16012"] > 0)
+                {
+                    Warn("Anexa 7D: codul țării de unde a provenit venitul (rândul 16011) se indică direct în formularul oficial — programul nu îl păstrează; pentru mai multe țări programul calculează doar coloana „Total”.");
+                    if (d["7D.16014"] > d["090"]) Block("Anexa 7D: venitul impozabil din străinătate (16014) depășește venitul impozabil total (rândul 090).");
+                }
                 if (d["0101"] == 0 && d["0102"] == 0) Warn("Nu există venituri și cheltuieli în anul declarat.");
                 break;
             case "IPC21":

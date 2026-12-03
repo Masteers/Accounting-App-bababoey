@@ -42,8 +42,15 @@ Verificări blocante (instrucțiunea, pct.8): perioada în viitor; 12 ≠ 1+3+5+
 
 - **0101** = rulajul net al clasei 6 în an; **0102** = rulajul net al clasei 7, fără 731 (cheltuiala cu impozitul pe venit) — în ambele se exclud înregistrările de închidere prin 351.
 - Formulele: 010 = 0101 − 0102; 040 = 010 + 020 − 030; 070 = max(040 − 050 − 060; 0); 100 = pierderea (partea negativă); 0901 = 070 − 080; 090 = 0901 − 0902; 120 = 090 × 110 / 100; 150 = 120 − 130; 160 = 1601; 170 = 150 − 160; 180 = 1801 + 1802; 190 = max(150 − 160 − 180; 0); 200 = max(160 + 180 − 150; 0).
-- Manual: 020, 030 (anexele 1D, 2D), 050, 060, 0701, 080, 0902, **110 (cota — se confirmă de contabil)**, 130, 1601, 1801, 1802.
-- Verificări: 110 necompletat (blocant); 080 > 070; 050 > 040 × 5%; 060 > 040 × 0,2% (blocante); ajustări zero, an fără date (avertismente).
+- Manual: 050, 060, 0701, 080, 0902, **110 (cota — se confirmă de contabil)**, 130, 1801, 1802.
+- **Rândurile 020, 030 și 1601 se calculează din anexe** (D-079), fiecare anexă fiind o filă separată în fereastra declarației:
+  - **Anexa 1D** (ajustarea veniturilor): toate rândurile formularului, cu col.2 (contabilitatea financiară), col.3 (scopuri fiscale) și col.4 = col.3 − col.2; 020 = totalul col.4 (pct.52). Unde formularul tipărește „0” în col.3, col.3 lipsește (e 0). Rândurile 0202, 0203 și 0208 nu se completează (pct.33, 34, 40) și nu apar.
+  - **Anexa 1.1D** (donarea activelor): mărfuri, mijloace fixe, alte active; col.4 = maximul dintre valoarea contabilă / neamortizată și valoarea de piață; totalul trece în 1D rândul 0207 col.3 (pct.53).
+  - **Anexa 2D** (ajustarea cheltuielilor): rândurile 0301–03046, aceeași regulă de coloane; 030 = totalul col.4 (pct.101). Rândul 0304 vine din 2.1D.
+  - **Anexa 2.1D** (reprezentanța): 03041 = rândul 0101, 03042 = rândul 020, 03043 = suma lor; limita de **0,75%** este cea tipărită în formular (pct.102¹); 03045 = cheltuielile efective (manual); 03046 = minimul dintre 03045 și limită → 2D rândul 0304 (pct.102²–102³).
+  - **Anexa 7D** (impozitul achitat în străinătate, coloana „Total”): 16012, 16013, 16018 manual; 16015 = 090; 16017 = 150; 16020 = minimul dintre 16018 și 16019 → rândul 1601 (pct.119–128).
+- **Ce nu face programul** în anexe: nu completează din contabilitate coloanele financiare (delegații, amenzi, reprezentanța etc. se introduc manual, pentru că planul de conturi nu le separă sigur); nu păstrează codul țării din 7D (16011) și nu calculează coloanele pe țări; anexele 3D, 5D, 9D (persoane fizice / întreprinzători), 4D și 6D (facilități, codurile din Ordinul IFPS 1080/2012), 8D (plata în rate) și 10D (subdiviziuni) nu sunt implementate — 0902, 130 și 140 rămân manuale.
+- Verificări: 110 necompletat (blocant); 080 > 070; 050 > 040 × 5%; 060 > 040 × 0,2% (blocante); 7D: impozit străin fără venit străin, venitul străin peste 090 (blocante); ajustări zero, an fără date, reprezentanța peste limită, codul țării din 7D (avertismente).
 
 ## IPC21 — reținerile la sursă (lunar)
 

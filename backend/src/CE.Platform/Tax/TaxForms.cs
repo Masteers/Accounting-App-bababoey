@@ -31,7 +31,8 @@ public enum BoxKind
 }
 
 /// <summary>Un rând / o boxă a formularului oficial.</summary>
-public sealed record BoxDef(string Code, string Label, BoxKind Kind, string? Formula = null, string? Hint = null);
+/// <param name="Section">Anexa în care apare boxa (null = formularul principal); ordinea din listă rămâne ordinea de calcul.</param>
+public sealed record BoxDef(string Code, string Label, BoxKind Kind, string? Formula = null, string? Hint = null, string? Section = null);
 
 /// <summary>Valoarea unei boxe într-o declarație; <see cref="Documents"/> = documentele din care provine suma („Arată sursa sumei”).</summary>
 public sealed class BoxValue
@@ -112,8 +113,10 @@ public static class TaxForms
             new("0102", "Suma totală a cheltuielilor constatate conform contabilității financiare (clasa „Cheltuieli”)", BoxKind.Computed,
                 Hint: "fără cheltuiala privind impozitul pe venit (731), rândul 010 fiind înainte de impozitare"),
             new("010", "Profitul (pierderea) perioadei de gestiune până la impozitare", BoxKind.Formula, "0101-0102"),
-            new("020", "Ajustarea veniturilor conform legislației fiscale (anexa 1D)", BoxKind.Manual),
-            new("030", "Ajustarea cheltuielilor conform legislației fiscale (anexa 2D)", BoxKind.Manual),
+            .. Ven12Annexes.Income,
+            new("020", "Ajustarea veniturilor conform legislației fiscale (anexa 1D, total col.4)", BoxKind.Formula, Ven12Annexes.IncomeTotal),
+            .. Ven12Annexes.Expenses,
+            new("030", "Ajustarea cheltuielilor conform legislației fiscale (anexa 2D, total col.4)", BoxKind.Formula, Ven12Annexes.ExpensesTotal),
             new("040", "Venitul (pierderi) obținut în perioada fiscală, luând în considerare ajustările", BoxKind.Formula, "010+020-030"),
             new("050", "Donații în scopuri filantropice și sponsorizare, în limitele stabilite (≤ rândul 040 × 5%)", BoxKind.Manual),
             new("060", "Cheltuieli neconfirmate documentar, în limitele art.24 alin.(10) (≤ rândul 040 × 0,2%)", BoxKind.Manual),
@@ -128,7 +131,8 @@ public static class TaxForms
             new("120", "Suma impozitului pe venit (rândul 090 × rândul 110)", BoxKind.Formula, "090*110/#100"),
             new("130", "Facilitățile fiscale acordate din impozitul calculat (anexa 6D)", BoxKind.Manual),
             new("150", "Impozitul pe venit în perioada fiscală curentă, exceptând facilitățile (120 – 130)", BoxKind.Formula, "120-130"),
-            new("1601", "Impozitul pe venit achitat în străinătate (anexa 7D)", BoxKind.Manual),
+            .. Ven12Annexes.Foreign,
+            new("1601", "Impozitul pe venit achitat în străinătate (anexa 7D, rândul 16020)", BoxKind.Formula, "7D.16020"),
             new("160", "Suma trecerilor în cont conform art.82 (= rândul 1601)", BoxKind.Formula, "1601"),
             new("170", "Impozitul pe venit pasibil reflectării în contul curent al contribuabilului (150 – 160)", BoxKind.Formula, "150-160"),
             new("1801", "Impozitul pe venit achitat în rate pe parcursul perioadei (art.84)", BoxKind.Manual),
@@ -279,7 +283,7 @@ public static class TaxForms
         _ => c.TaxRegime is "general" or "it_park" or "individual",
     });
 
-    /// <summary>Evaluează formulele oficiale (+, -, *, /, max(…, 0); constantele cu #) peste valorile boxelor, în ordinea definirii.</summary>
+    /// <summary>Evaluează formulele oficiale (+, -, *, /, max(a,b), min(a,b); constantele cu #) peste valorile boxelor, în ordinea definirii.</summary>
     public static void ApplyFormulas(TaxFormDef form, Dictionary<string, BoxValue> boxes)
     {
         foreach (var b in form.Boxes.Where(b => b.Kind == BoxKind.Formula))
@@ -291,11 +295,11 @@ public static class TaxForms
         }
     }
 
-    /// <summary>Evaluator minimal: termeni separați prin + și -, fiecare termen un produs/cât; max(a,b) pe toată expresia.</summary>
+    /// <summary>Evaluator minimal: termeni separați prin + și -, fiecare termen un produs/cât; max(a,b) / min(a,b) pe toată expresia.</summary>
     public static decimal Eval(string expr, Func<string, decimal> get)
     {
         expr = expr.Replace(" ", "");
-        if (expr.StartsWith("max(") && expr.EndsWith(')'))
+        if ((expr.StartsWith("max(") || expr.StartsWith("min(")) && expr.EndsWith(')'))
         {
             int depth = 0, comma = -1;
             for (var i = 4; i < expr.Length - 1; i++)
@@ -304,7 +308,11 @@ public static class TaxForms
                 else if (expr[i] == ')') depth--;
                 else if (expr[i] == ',' && depth == 0) { comma = i; break; }
             }
-            if (comma > 0) return Math.Max(Eval(expr[4..comma], get), Eval(expr[(comma + 1)..^1], get));
+            if (comma > 0)
+            {
+                var (a, b) = (Eval(expr[4..comma], get), Eval(expr[(comma + 1)..^1], get));
+                return expr.StartsWith("max(") ? Math.Max(a, b) : Math.Min(a, b);
+            }
         }
         decimal total = 0; var sign = 1; var term = "";
         foreach (var ch in expr + "+")

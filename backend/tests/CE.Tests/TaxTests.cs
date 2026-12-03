@@ -31,7 +31,8 @@ public class TaxTests(PostgresFixture pg)
 
         var v = new Dictionary<string, BoxValue>();
         void S(string c, decimal x) => v[c] = new BoxValue { Code = c, Value = x };
-        S("0101", 1000000); S("0102", 700000); S("020", 5000); S("030", 15000); S("110", 12); S("1801", 10000);
+        // 020 = totalul col.4 din anexa 1D; 030 = totalul col.4 din anexa 2D (col.3 − col.2)
+        S("0101", 1000000); S("0102", 700000); S("1D.02019.3", 5000); S("2D.03012.2", 10000); S("2D.03012.3", 25000); S("110", 12); S("1801", 10000);
         TaxForms.ApplyFormulas(TaxForms.Ven12, v);
         Assert.Equal(300000m, v["010"].Value);
         Assert.Equal(290000m, v["040"].Value);          // 010 + 020 − 030
@@ -39,6 +40,46 @@ public class TaxTests(PostgresFixture pg)
         Assert.Equal(34800m, v["120"].Value);           // 090 × 110 / 100
         Assert.Equal(24800m, v["190"].Value);           // 150 − 160 − 180
         Assert.Equal(0m, v["100"].Value);
+    }
+
+    [Fact]
+    public void Ven12_annexes_follow_the_official_rows_and_formulas()
+    {
+        var v = new Dictionary<string, BoxValue>();
+        void S(string c, decimal x) => v[c] = new BoxValue { Code = c, Value = x };
+        S("0101", 1000000); S("0102", 900000); S("110", 12);
+        S("1D.02018.2", 3000);                                   // dividende: col.3 este „0” în formular → −3 000
+        S("1D.0206.2", 2000); S("1D.0206.3", 2500);              // vânzarea mijloacelor fixe: +500
+        S("1.1D.02072.2", 3000); S("1.1D.02072.3", 4000);        // donație: maximul 4 000 → 1D rândul 0207 col.3
+        S("2D.03019.2", 1000);                                   // amenzi: col.3 „0” → −1 000
+        S("2.1D.03045.4", 10000);                                // reprezentanța efectivă
+        S("7D.16012", 50000); S("7D.16013", 10000); S("7D.16018", 1000);
+        TaxForms.ApplyFormulas(TaxForms.Ven12, v);
+        decimal V(string c) => v[c].Value;
+
+        Assert.Equal(4000m, V("1.1D.0207.4"));
+        Assert.Equal(4000m, V("1D.0207.3"));
+        Assert.Equal((-3000m, 500m, 4000m), (V("1D.02018.4"), V("1D.0206.4"), V("1D.0207.4")));
+        Assert.Equal(1500m, V("020"));                                                     // −3 000 + 500 + 4 000
+        Assert.Equal(1001500m, V("2.1D.03043.2"));                                         // 0101 + 020
+        Assert.Equal(0.75m, V("2.1D.03043.3"));
+        Assert.Equal(7511.25m, V("2.1D.03043.4"));                                         // 1 001 500 × 0,75%
+        Assert.Equal(7511.25m, V("2.1D.03046.4"));                                         // min(10 000; 7 511,25)
+        Assert.Equal((10000m, 7511.25m, -2488.75m), (V("2D.0304.2"), V("2D.0304.3"), V("2D.0304.4")));
+        Assert.Equal(-3488.75m, V("030"));                                                 // −1 000 − 2 488,75
+        Assert.Equal(104988.75m, V("040"));                                                // 100 000 + 1 500 + 3 488,75
+        Assert.Equal(V("090"), V("7D.16015"));
+        Assert.Equal(40000m, V("7D.16014"));
+        Assert.Equal(decimal.Round(40000m * 100 / V("090"), 2), V("7D.16016"));
+        Assert.Equal(V("150"), V("7D.16017"));
+        Assert.Equal(Math.Min(1000m, V("7D.16019")), V("1601"));
+        Assert.Equal(V("1601"), V("160"));
+        Assert.Equal(V("150") - V("160"), V("170"));
+        // rândurile care nu se completează (pct.33, 34, 40) nu există; codurile sunt unice
+        Assert.DoesNotContain(TaxForms.Ven12.Boxes, b => b.Code.StartsWith("1D.0202.") || b.Code.StartsWith("1D.0203.") || b.Code.StartsWith("1D.0208."));
+        Assert.Equal(TaxForms.Ven12.Boxes.Count, TaxForms.Ven12.Boxes.Select(b => b.Code).Distinct().Count());
+        Assert.Equal(46, TaxForms.Ven12.Boxes.Count(b => b.Section == Ven12Annexes.S2D && b.Code.EndsWith(".4")));
+        Assert.Equal(5m, TaxForms.Eval("min(#5,#7)", _ => 0));
     }
 
     [Fact]

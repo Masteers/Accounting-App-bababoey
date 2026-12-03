@@ -979,6 +979,20 @@ public class ShellTests
         await Task.Delay(200);
         Snap(main, "47_nota_isapti17.png");
 
+        // VEN12: anexele cu rânduri fixe ca file separate (1D, 1.1D, 2D, 2.1D, 7D); 2.1D limitează reprezentanța la 0,75% din venitul brut
+        var ven = await services.Tax.GenerateAsync(co.Id, "VEN12", new DateOnly(2026, 1, 1));
+        ven = await services.Tax.SaveManualAsync(co.Id, ven.Id, new Dictionary<string, decimal> { ["110"] = 12, ["2.1D.03045.4"] = 500, ["2D.03019.2"] = 100 }, null);
+        await TaxDeclarationView.OpenAsync(main.Workspace, ven.Id);
+        var vv = (TaxDeclarationView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => vv.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.ItemsSource is IEnumerable<TabItem> ti
+                              && ti.Select(t => t.Header as string).SequenceEqual(["Formularul", "Anexa 1D", "Anexa 1.1D", "Anexa 2D", "Anexa 2.1D", "Anexa 7D"]));
+        vv.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 4;
+        await WaitUntil(() => vv.GetVisualDescendants().OfType<DataGrid>().Any(g => g.IsVisible && g.ItemsSource is IEnumerable<TaxDeclarationView.BoxRow> r
+                                                                                && r.Any(x => x.Code == "2.1D.03046.4")));
+        await Task.Delay(200);
+        Snap(main, "48_ven12_anexa_2_1d.png");
+
         // calendarul fiscal: TVA12 lunar (plătitor de TVA), VEN12 anual
         var cal = new TaxCalendarView(main.Workspace);
         main.Host.Open(cal);

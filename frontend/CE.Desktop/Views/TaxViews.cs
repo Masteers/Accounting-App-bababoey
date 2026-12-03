@@ -138,7 +138,10 @@ public sealed class TaxDeclarationView : MdiView
     private TaxDeclaration? _prev;
     private readonly TextBlock _head = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
     private readonly TextBlock _status = new() { Classes = { "docTitle" }, Margin = new Thickness(4, 0) };
-    private readonly DataGrid _boxes = new() { AutoGenerateColumns = false, IsReadOnly = false, SelectionMode = DataGridSelectionMode.Single, CanUserSortColumns = false };
+    private readonly DataGrid _boxes = NewBoxGrid();
+    private readonly List<DataGrid> _sectionGrids = [];
+    private static DataGrid NewBoxGrid() => new() { AutoGenerateColumns = false, IsReadOnly = false, SelectionMode = DataGridSelectionMode.Single, CanUserSortColumns = false };
+    private IEnumerable<DataGrid> BoxGrids => _sectionGrids.Prepend(_boxes);
     private readonly TabControl _tabs = new();
     private readonly ListBox _issues = new() { Height = 110 };
     private readonly TextBox _note = new() { Watermark = "Notă internă" };
@@ -170,18 +173,7 @@ public sealed class TaxDeclarationView : MdiView
         B("storno", "Corectare", "Declarație de corectare pentru aceeași perioadă (după transmitere)", CorrectionAsync);
         B("help", "Portal SFS", "Deschide portalul oficial (autentificare cu datele dumneavoastră)", () => { TaxDeclarationListView.OpenUrl("https://raportare.gov.md/"); return Task.CompletedTask; });
 
-        _boxes.Columns.Add(new DataGridTextColumn { Header = "Boxa / rândul", Binding = new Avalonia.Data.Binding("Code"), Width = new DataGridLength(70), IsReadOnly = true });
-        _boxes.Columns.Add(new DataGridTextColumn { Header = "Indicatorul", Binding = new Avalonia.Data.Binding("Label"), Width = new DataGridLength(1, DataGridLengthUnitType.Star), IsReadOnly = true });
-        var val = new DataGridTextColumn { Header = "Valoarea (lei)", Binding = new Avalonia.Data.Binding("Value") { Mode = Avalonia.Data.BindingMode.TwoWay }, Width = new DataGridLength(120) };
-        val.CellStyleClasses.Add("num");
-        _boxes.Columns.Add(val);
-        var prev = new DataGridTextColumn { Header = "Perioada precedentă", Binding = new Avalonia.Data.Binding("Previous"), Width = new DataGridLength(120), IsReadOnly = true };
-        prev.CellStyleClasses.Add("num");
-        _boxes.Columns.Add(prev);
-        _boxes.Columns.Add(new DataGridTextColumn { Header = "Tipul", Binding = new Avalonia.Data.Binding("Kind"), Width = new DataGridLength(110), IsReadOnly = true });
-        _boxes.Columns.Add(new DataGridTextColumn { Header = "Sursa", Binding = new Avalonia.Data.Binding("Source"), Width = new DataGridLength(260), IsReadOnly = true });
-        _boxes.BeginningEdit += (_, e) => { if (e.Row.DataContext is BoxRow { Editable: false }) e.Cancel = true; };
-        _boxes.DoubleTapped += (_, _) => _ = Guard(ShowSourceAsync);
+        ConfigureBoxGrid(_boxes);
 
         var save = new Button { Content = "Salvează valorile", IsEnabled = s.Can(Permissions.GenerateDeclarations) };
         save.Click += (_, _) => _ = Guard(SaveManualAsync);
@@ -209,6 +201,27 @@ public sealed class TaxDeclarationView : MdiView
         Fill();
     }
 
+    /// <summary>Coloanele grilei de boxe (formularul principal și fiecare anexă cu rânduri fixe).</summary>
+    private void ConfigureBoxGrid(DataGrid g)
+    {
+        g.Columns.Add(new DataGridTextColumn { Header = "Boxa / rândul", Binding = new Avalonia.Data.Binding("Code"), Width = new DataGridLength(g == _boxes ? 70 : 105), IsReadOnly = true });
+        g.Columns.Add(new DataGridTextColumn { Header = "Indicatorul", Binding = new Avalonia.Data.Binding("Label"), Width = new DataGridLength(1, DataGridLengthUnitType.Star), IsReadOnly = true });
+        var val = new DataGridTextColumn { Header = "Valoarea (lei)", Binding = new Avalonia.Data.Binding("Value") { Mode = Avalonia.Data.BindingMode.TwoWay }, Width = new DataGridLength(120) };
+        val.CellStyleClasses.Add("num");
+        g.Columns.Add(val);
+        var prev = new DataGridTextColumn { Header = "Perioada precedentă", Binding = new Avalonia.Data.Binding("Previous"), Width = new DataGridLength(120), IsReadOnly = true };
+        prev.CellStyleClasses.Add("num");
+        g.Columns.Add(prev);
+        g.Columns.Add(new DataGridTextColumn { Header = "Tipul", Binding = new Avalonia.Data.Binding("Kind"), Width = new DataGridLength(110), IsReadOnly = true });
+        g.Columns.Add(new DataGridTextColumn { Header = "Sursa", Binding = new Avalonia.Data.Binding("Source"), Width = new DataGridLength(260), IsReadOnly = true });
+        g.BeginningEdit += (_, e) => { if (e.Row.DataContext is BoxRow { Editable: false }) e.Cancel = true; };
+        g.DoubleTapped += (_, _) => _ = Guard(ShowSourceAsync);
+    }
+
+    /// <summary>Ordinea filelor anexelor ca în formular (1D, 1.1D, 2D, 2.1D, …), nu ordinea de calcul.</summary>
+    private static decimal SectionOrder(string section) =>
+        decimal.TryParse(section.Replace("Anexa ", "").Replace("D", ""), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 999;
+
     public override Size DefaultSize => new(1120, 700);
     public TaxDeclaration Declaration => _d;
 
@@ -227,10 +240,21 @@ public sealed class TaxDeclarationView : MdiView
         Title = $"{_d.FormCode} — {TaxDeclarationListView.PeriodText(_d.FormCode, _d.PeriodStart, _d.PeriodEnd)} (versiunea {_d.Version})";
         _ = FillHeadAsync(form);
         _status.Text = DeclarationStatus.NameOf(_d.Status) + (_d.SubmissionRef is { } r ? $" — {r}" : "");
-        _boxes.ItemsSource = form.Boxes.Select(b => new BoxRow(b.Code, b.Label, b.Kind, Fmt.MoneyZero(_d[b.Code]),
-            _prev is null ? "" : Fmt.MoneyZero(_prev[b.Code]), _d.Boxes.GetValueOrDefault(b.Code)?.Source ?? b.Hint ?? "", b.Kind == BoxKind.Manual && Editable)).ToList();
+        BoxRow Row(BoxDef b) => new(b.Code, b.Label, b.Kind, Fmt.MoneyZero(_d[b.Code]),
+            _prev is null ? "" : Fmt.MoneyZero(_prev[b.Code]), _d.Boxes.GetValueOrDefault(b.Code)?.Source ?? b.Hint ?? "", b.Kind == BoxKind.Manual && Editable);
+        _boxes.ItemsSource = form.Boxes.Where(b => b.Section is null).Select(Row).ToList();
         var tabs = new List<TabItem>();
         if (form.Boxes.Count > 0) tabs.Add(new TabItem { Header = "Formularul", Content = _boxes });
+        // anexele cu rânduri fixe (VEN12 1D, 1.1D, 2D, 2.1D, 7D): câte o filă, în ordinea formularului
+        _sectionGrids.Clear();
+        foreach (var sec in form.Boxes.Where(b => b.Section is not null).GroupBy(b => b.Section!).OrderBy(g => SectionOrder(g.Key)))
+        {
+            var g = NewBoxGrid();
+            ConfigureBoxGrid(g);
+            g.ItemsSource = sec.Select(Row).ToList();
+            _sectionGrids.Add(g);
+            tabs.Add(new TabItem { Header = sec.Key, Content = g });
+        }
         foreach (var (name, rows) in _d.Annexes)
         {
             if (name == Irm19.Annex) { tabs.Add(new TabItem { Header = $"Înscrierile IRM19 ({rows.Count})", Content = Irm19Tab(rows) }); continue; }
@@ -369,10 +393,10 @@ public sealed class TaxDeclarationView : MdiView
 
     private async Task SaveManualAsync()
     {
-        _boxes.CommitEdit();
+        foreach (var g in BoxGrids) g.CommitEdit();
         if (!Editable) { await Dialogs.InfoAsync(OwnerWindow, $"Declarația este „{DeclarationStatus.NameOf(_d.Status)}” și nu se mai modifică."); return; }
         var manual = new Dictionary<string, decimal>();
-        foreach (var r in (IEnumerable<BoxRow>)_boxes.ItemsSource!)
+        foreach (var r in BoxGrids.SelectMany(g => (IEnumerable<BoxRow>)g.ItemsSource!))
         {
             if (!r.Editable) continue;
             if (Fmt.Parse(r.Value) is not { } v) { await Dialogs.ErrorAsync(OwnerWindow, $"Valoarea boxei {r.Code} nu este un număr."); return; }
@@ -426,7 +450,7 @@ public sealed class TaxDeclarationView : MdiView
             await Dialogs.InfoAsync(OwnerWindow, "Înscrierile IRM19 provin din fișele angajaților (data angajării / eliberării, codurile IRM19) sau sunt introduse manual. Dublu-clic pe o înscriere deschide fișa angajatului sau înscrierea manuală.");
             return;
         }
-        if (_boxes.SelectedItem is not BoxRow r) { await Dialogs.InfoAsync(OwnerWindow, "Selectați o boxă."); return; }
+        if (((_tabs.SelectedContent as DataGrid) ?? _boxes).SelectedItem is not BoxRow r) { await Dialogs.InfoAsync(OwnerWindow, "Selectați o boxă."); return; }
         var box = _d.Boxes.GetValueOrDefault(r.Code);
         if (box is { Documents.Count: > 0 })
         {
@@ -467,7 +491,15 @@ public sealed class TaxDeclarationView : MdiView
         else
         {
             var t = new PrintTable { Headers = ["Boxa", "Indicatorul", "Valoarea (lei)"], Weights = [50, 420, 100], Numeric = [false, false, true] };
-            foreach (var b in form.Boxes) t.Rows.Add([b.Code, b.Label, Fmt.MoneyZero(_d[b.Code])]);
+            foreach (var b in form.Boxes.Where(b => b.Section is null)) t.Rows.Add([b.Code, b.Label, Fmt.MoneyZero(_d[b.Code])]);
+            // anexele cu rânduri fixe: doar rândurile completate (valoare ≠ 0)
+            foreach (var sec in form.Boxes.Where(b => b.Section is not null).GroupBy(b => b.Section!).OrderBy(g => SectionOrder(g.Key)))
+            {
+                var filled = sec.Where(b => _d[b.Code] != 0).ToList();
+                if (filled.Count == 0) { doc.Notes.Add($"{sec.Key}: nu are rânduri completate."); continue; }
+                t.Rows.Add(["", sec.Key.ToUpperInvariant() + " (rândurile completate)", ""]);
+                foreach (var b in filled) t.Rows.Add([b.Code, b.Label, Fmt.MoneyZero(_d[b.Code])]);
+            }
             doc.Table = t;
             foreach (var (name, rows) in _d.Annexes) doc.Notes.Add($"{name}: {rows.Count} rânduri (se tipăresc din fila anexei).");
         }

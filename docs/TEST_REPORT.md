@@ -1,10 +1,10 @@
-# TEST_REPORT — raportul testelor (2026-12-02)
+# TEST_REPORT — raportul testelor (2026-12-03)
 
 Rulare: `dotnet test ContabilitateEnterprise.sln` — PostgreSQL 17 real, pornit automat prin Testcontainers, câte o bază nouă pentru fiecare test. **Date de test separate**: firme, parteneri, articole „(test)”; bazele 1C sunt doar citite (testele de import), niciodată modificate.
 
 | Proiect | Teste | Rezultat | Durata |
 |---|---:|---|---|
-| `backend/tests/CE.Tests` (integrare) | 73 | **toate trec** | ~9 min (include importul celei mai mari baze 1C: 168 370 înregistrări) |
+| `backend/tests/CE.Tests` (integrare) | 74 | **toate trec** | ~9 min (include importul celei mai mari baze 1C: 168 370 înregistrări) |
 | `frontend/CE.Desktop.Tests` (interfață, headless + capturi) | 12 | **toate trec** | ~1,5 min |
 
 ## Scenariul contabil complet (`ScenarioTests`, nou)
@@ -39,10 +39,11 @@ Scenariul 14 (generarea și tipărirea facturilor) este acoperit de testele de i
 | `TaxTests.Ials21_from_posted_payroll_of_the_year` | IALS21 din salariile contabilizate pe ianuarie–februarie 2026: 2 înscrieri SAL, brut 36 000, țara ROU, TOTAL și suma de control; erori blocante pentru codul soțului și codurile persoanelor întreținute lipsă; după completarea fișei — versiunea 2 fără erori, anexa persoanelor întreținute; ordinea coloanelor anexelor | ✔ |
 | `TaxTests.Iu17_formulas_take_the_maximum_of_the_two_bases` | IU17: 010 = 011 + 012, 7% → 6 860; 2 × 15 000 × 30% = 9 000; 030 = max; ponderea anexei 50%; cumulul anual; `max(a,b)` în evaluator | ✔ |
 | `TaxTests.Iu17_from_sales_account_and_employee_cards` | IU17 pe februarie / martie 2026: 611 al lunii cu documentele-sursă, salariații din fișe (eliberat pe 3 martie — numărat; eliberat în februarie / angajat în aprilie — nu), codul rezidentului și salariul mediu lipsă → blocante; salariul mediu preluat din februarie; cumulul anexei cu ajustarea din februarie; rândul 2 > rândul 1 → blocant; termenul 25.04 | ✔ |
+| `TaxTests.Ven12_annexes_follow_the_official_rows_and_formulas` | VEN12: 1D (dividende −3 000, mijloace fixe +500, donația 4 000 din 1.1D) → 020 = 1 500; 2.1D: limita 0,75% × 1 001 500 = 7 511,25, reprezentanța 10 000 → 0304 = −2 488,75; amenzi −1 000 → 030 = −3 488,75; 040; 7D: 16014 = 40 000, 1601 = min(16018; 16019); rândurile omise 0202/0203/0208; `min(a,b)` | ✔ |
 | `TaxTests.Isapti17_from_posted_payroll_of_the_year` | ISAPTI17 din salariile contabilizate pe ianuarie–martie 2026: 2 înscrieri, brut 30 000 / 3 luni și 16 000 / 2 luni (angajat din februarie), total și suma de control 46 000, documentele-sursă; codul rezidentului și IDNP lipsă → blocante; după completare versiunea 2 fără erori; col.5 = 13 → blocant; termenul propus 25.03.2027; ordinea coloanelor | ✔ |
 | `TaxTests.Company_duplicate_copies_configuration_not_identity_or_data` | duplicarea firmei: fără cod fiscal, cu CUATM/CAEM/regim/localitate și responsabili, fără documente; dezactivarea; CUATM invalid refuzat | ✔ |
 | `McpTests.Read_only_tools_list_documents_and_diagnose` | protocolul MCP (initialize, notificări, tools/list cu `readOnlyHint`, tools/call), cele 6 instrumente, diagnosticul documentului, erorile (parametri, document inexistent, instrument/metodă necunoscută, JSON invalid), bucla stdio | ✔ |
-| `ShellTests.Tax_declarations_calendar_and_invoice_vat_by_rate` | factura cu 20% și 8%: „Bază TVA 20% / TVA 20%”, „Bază TVA 8% / TVA 8%”, c/f organizație și partener, „Creează nou”; fereastra TVA12 (25 de boxe, tipul manual/calculat, antetul cu c/f), export CSV; calendarul fiscal (12 perioade TVA12, mai „Generată”); IRM19, IALS21, IU17, ISAPTI17 (capturile 44–47) | ✔ |
+| `ShellTests.Tax_declarations_calendar_and_invoice_vat_by_rate` | factura cu 20% și 8%: „Bază TVA 20% / TVA 20%”, „Bază TVA 8% / TVA 8%”, c/f organizație și partener, „Creează nou”; fereastra TVA12 (25 de boxe, tipul manual/calculat, antetul cu c/f), export CSV; calendarul fiscal (12 perioade TVA12, mai „Generată”); IRM19, IALS21, IU17, ISAPTI17, VEN12 cu filele anexelor (capturile 44–48) | ✔ |
 
 ## Repartizarea pe jurnale (D-067) — pe datele reale importate
 
