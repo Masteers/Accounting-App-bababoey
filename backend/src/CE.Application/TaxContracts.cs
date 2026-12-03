@@ -44,6 +44,8 @@ public interface ITaxDeclarationService
     Task<TaxDeclaration> GenerateAsync(Guid companyId, string formCode, DateOnly periodStart, bool correction = false, DateOnly? periodEnd = null, CancellationToken ct = default);
     /// <summary>IRM19: înlocuiește înscrierile introduse manual (concedii, suspendări, funcții cu condiții speciale …) și reverifică declarația.</summary>
     Task<TaxDeclaration> SaveRowsAsync(Guid companyId, Guid id, IReadOnlyList<Dictionary<string, string>> manualRows, string? note, CancellationToken ct = default);
+    /// <summary>Înlocuiește rândurile unei anexe completate în program (VEN12 4D, 6D, 10D), recalculează totalurile, formulele și verificările.</summary>
+    Task<TaxDeclaration> SaveAnnexRowsAsync(Guid companyId, Guid id, string annex, IReadOnlyList<Dictionary<string, string>> rows, string? note, CancellationToken ct = default);
     /// <summary>Salvează valorile introduse manual, recalculează formulele și verificările (doar înainte de transmitere).</summary>
     Task<TaxDeclaration> SaveManualAsync(Guid companyId, Guid id, IReadOnlyDictionary<string, decimal> manual, string? note, CancellationToken ct = default);
     /// <summary>Validare internă: fără erori blocante → „Validată intern”.</summary>

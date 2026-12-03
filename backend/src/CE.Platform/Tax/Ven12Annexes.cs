@@ -11,7 +11,7 @@ namespace CE.Platform.Tax;
 /// </summary>
 public static class Ven12Annexes
 {
-    public const string S1D = "Anexa 1D", S11D = "Anexa 1.1D", S2D = "Anexa 2D", S21D = "Anexa 2.1D", S7D = "Anexa 7D";
+    public const string S1D = "Anexa 1D", S11D = "Anexa 1.1D", S2D = "Anexa 2D", S21D = "Anexa 2.1D", S7D = "Anexa 7D", S8D = "Anexa 8D";
 
     private enum Fiscal { Manual, Zero, None }
 
@@ -166,5 +166,18 @@ public static class Ven12Annexes
         new("7D.16019", "16019 Impozitul calculat conform cotelor din Codul fiscal (16016 × 16017 : 100)", BoxKind.Formula, "7D.16016*7D.16017/#100", Section: S7D),
         new("7D.16020", "16020 Impozitul de trecut în cont (minimul dintre 16018 și 16019; se reflectă în rândul 1601)", BoxKind.Formula,
             "min(7D.16018,7D.16019)", Section: S7D),
+    ];
+
+    /// <summary>
+    /// Anexa 8D — impozitul pe venit de achitat în rate în anul următor (pct.129; art.84 CF), la termenele tipărite în formular:
+    /// rândul 1 — după suma prognozată pentru anul fiscal; rândul 2 — după suma care urma să fie achitată în anul precedent.
+    /// Sumele se introduc de contabil (programul nu prognozează).
+    /// </summary>
+    public static readonly BoxDef[] Installments =
+    [
+        .. new[] { ("1", "după suma prognozată a impozitului pentru anul fiscal"), ("2", "după suma impozitului care urma să fie achitat în anul precedent") }
+            .SelectMany(m => new[] { "25.03", "25.06", "25.09", "25.12" }.Select(t =>
+                new BoxDef($"8D.{m.Item1}.{t.Replace(".", "")}", $"Metoda {m.Item1} ({m.Item2}) — termenul {t}", BoxKind.Manual,
+                    Hint: "art.84 din Codul fiscal", Section: S8D))),
     ];
 }

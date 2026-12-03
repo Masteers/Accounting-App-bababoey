@@ -16,7 +16,8 @@ IU17 implementată (D-077): 7% din vânzări (611) / 30% × salariați × salari
 IPC21: toate codurile de venit ale Tabelului nr.1, suma de control și Tabelul nr.1.1 (D-080).
 VEN12: anexele 1D, 1.1D, 2D, 2.1D, 7D rând cu rând, pe file separate (D-079).
 ISAPTI17 implementată (D-078): nota anuală a rezidentului parcului IT, col.1–5 din salariile contabilizate, total și suma de control.
-Neimplementate (explicat în documentație): SIMM24, UNIF25 (nepublicate pe sfs.md); transmiterea electronică (fără API/XSD public); anexele VEN12 3D–6D și 8D–10D; anexa IPC21 pe subdiviziuni.
+VEN12: anexele 4D, 6D, 10D cu rânduri introduse de contabil (totaluri → 0902, 140, 130; 10D = 170) și 8D (D-081).
+Neimplementate (explicat în documentație): SIMM24, UNIF25 (nepublicate pe sfs.md); transmiterea electronică (fără API/XSD public); anexele VEN12 3D, 5D, 9D (persoane fizice / întreprinzători); anexa IPC21 pe subdiviziuni.
 
 ## 2026-12-01 — Jurnalul general repartizat pe jurnale ✅
 

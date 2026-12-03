@@ -128,6 +128,10 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
                 case "IU17": await Iu17Async(c, decl, last is null); break;
                 case "ISAPTI17": await Isapti17Async(c, decl); break;
             }
+            // anexele cu rânduri introduse de utilizator (VEN12 4D, 6D, 10D) se preiau din versiunea precedentă, ca valorile manuale
+            foreach (var a in RowAnnexes.For(form.Code))
+                decl.Annexes[a.Name] = last?.Annexes.GetValueOrDefault(a.Name) ?? [];
+            RowAnnexes.ApplyTotals(form.Code, decl.Boxes, decl.Annexes);
         }
         TaxForms.ApplyFormulas(form, decl.Boxes);
         decl.Issues = await CheckAsync(decl);
@@ -532,6 +536,26 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
         return await GetAsync(companyId, id, ct);
     }
 
+    public async Task<TaxDeclaration> SaveAnnexRowsAsync(Guid companyId, Guid id, string annex, IReadOnlyList<Dictionary<string, string>> rows, string? note,
+        CancellationToken ct = default)
+    {
+        Demand(session, Permissions.GenerateDeclarations);
+        var d = await GetAsync(companyId, id, ct);
+        var def = RowAnnexes.Get(d.FormCode, annex) ?? throw new DomainException($"{d.FormCode} nu are anexa „{annex}” completată în program.");
+        if (d.Status is not (DeclarationStatus.Draft or DeclarationStatus.Generated or DeclarationStatus.Validated))
+            throw new DomainException($"Declarația este „{DeclarationStatus.NameOf(d.Status)}” și nu se mai modifică. Generați o versiune nouă sau o corectare.");
+        var (normalized, errors) = RowAnnexes.Normalize(def, rows);
+        if (errors.Count > 0) throw new ValidationException(errors);
+        d.Annexes[def.Name] = normalized;
+        var form = TaxForms.Get(d.FormCode);
+        RowAnnexes.ApplyTotals(d.FormCode, d.Boxes, d.Annexes);
+        TaxForms.ApplyFormulas(form, d.Boxes);
+        d.Issues = await CheckAsync(d);
+        d.Status = DeclarationStatus.Generated;
+        await SaveAsync(d, "update_rows", note, ct);
+        return await GetAsync(companyId, id, ct);
+    }
+
     // ------------------------------------------------------------------ verificări
 
     private async Task<List<DeclarationIssue>> CheckAsync(TaxDeclaration d)
@@ -590,6 +614,10 @@ public sealed class TaxDeclarationService(Database db, AppSession session) : ITa
                     Warn("Anexa 7D: codul țării de unde a provenit venitul (rândul 16011) se indică direct în formularul oficial — programul nu îl păstrează; pentru mai multe țări programul calculează doar coloana „Total”.");
                     if (d["7D.16014"] > d["090"]) Block("Anexa 7D: venitul impozabil din străinătate (16014) depășește venitul impozabil total (rândul 090).");
                 }
+                foreach (var (blocking, text) in RowAnnexes.Check(d.FormCode, code => d[code], d.Annexes))
+                    if (blocking) Block(text); else Warn(text);
+                if (d["8D.1.2503"] + d["8D.1.2506"] + d["8D.1.2509"] + d["8D.1.2512"] + d["8D.2.2503"] + d["8D.2.2506"] + d["8D.2.2509"] + d["8D.2.2512"] == 0 && d["150"] > 0)
+                    Warn("Anexa 8D (impozitul de achitat în rate în anul următor, art.84 CF) nu este completată.");
                 if (d["0101"] == 0 && d["0102"] == 0) Warn("Nu există venituri și cheltuieli în anul declarat.");
                 break;
             case "IPC21":

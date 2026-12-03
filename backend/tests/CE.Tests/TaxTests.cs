@@ -83,6 +83,63 @@ public class TaxTests(PostgresFixture pg)
     }
 
     [Fact]
+    public void Ven12_row_annexes_follow_the_official_examples()
+    {
+        // exemplele din modul de completare: 4D — 10 000 lei scutiți → 1 200 lei (12%); 6D — 12 000 lei × 25% → 3 000 lei
+        var a4 = RowAnnexes.Get("VEN12", RowAnnexes.Ven12_4D)!;
+        var (r4, e4) = RowAnnexes.Normalize(a4, [
+            new Dictionary<string, string> { [RowAnnexes.C4Code] = "4c", [RowAnnexes.C4Law] = "Legea nr.1163/1997 (art.51³)", [RowAnnexes.C4Income] = "10000" },
+            new Dictionary<string, string> { [RowAnnexes.C4Code] = " ", [RowAnnexes.C4Income] = "" },   // rând gol — se elimină
+        ]);
+        Assert.Empty(e4);
+        Assert.Equal("1200.00", Assert.Single(r4)[RowAnnexes.C4Benefit]);
+        var a6 = RowAnnexes.Get("VEN12", RowAnnexes.Ven12_6D)!;
+        var (r6, e6) = RowAnnexes.Normalize(a6, [new Dictionary<string, string>
+            { [RowAnnexes.C6Code] = "6b", [RowAnnexes.C6Law] = "Legea nr.1163/1997 (art.49 lit.b))", [RowAnnexes.C6Tax] = "12000", [RowAnnexes.C6Pct] = "25" }]);
+        Assert.Empty(e6);
+        Assert.Equal("3000.00", r6[0][RowAnnexes.C6Benefit]);
+        Assert.NotEmpty(RowAnnexes.Normalize(a6, [new Dictionary<string, string> { ["coloană străină"] = "1" }]).Errors);
+        Assert.NotEmpty(RowAnnexes.Normalize(a6, [new Dictionary<string, string> { [RowAnnexes.C6Tax] = "-5" }]).Errors);
+
+        var annexes = new Dictionary<string, List<Dictionary<string, string>>> { [a4.Name] = r4, [a6.Name] = r6 };
+        var v = new Dictionary<string, BoxValue>();
+        void S(string c, decimal x) => v[c] = new BoxValue { Code = c, Value = x };
+        S("0101", 160000); S("0102", 100000); S("110", 12); S("8D.1.2503", 1);
+        RowAnnexes.ApplyTotals("VEN12", v, annexes);
+        TaxForms.ApplyFormulas(TaxForms.Ven12, v);
+        decimal V(string c) => v.TryGetValue(c, out var b) ? b.Value : 0;
+        Assert.Equal((60000m, 10000m, 50000m), (V("0901"), V("0902"), V("090")));
+        Assert.Equal((1200m, 3000m), (V("140"), V("130")));
+        Assert.Equal(6000m - 3000m, V("150"));                                             // 140 este informativ, nu intră în 150
+        Assert.DoesNotContain(RowAnnexes.Check("VEN12", V, annexes), x => x.Blocking);
+
+        // 10D: totalul col.4 = rândul 170; coduri obligatorii
+        var a10 = RowAnnexes.Get("VEN12", RowAnnexes.Ven12_10D)!;
+        var (r10, _) = RowAnnexes.Normalize(a10, [
+            new Dictionary<string, string> { [RowAnnexes.C10Sub] = "001", [RowAnnexes.C10Cuatm] = "0100", [RowAnnexes.C10Tax] = "2000" },
+            new Dictionary<string, string> { [RowAnnexes.C10Sub] = "002", [RowAnnexes.C10Cuatm] = "", [RowAnnexes.C10Tax] = "1000" },
+        ]);
+        Assert.Equal(["1", "2"], r10.Select(r => r[RowAnnexes.C10Nr]));
+        annexes[a10.Name] = r10;
+        var issues = RowAnnexes.Check("VEN12", V, annexes).ToList();
+        Assert.Contains(issues, i => i.Blocking && i.Text.Contains("rândul 2") && i.Text.Contains("localității"));
+        Assert.DoesNotContain(issues, i => i.Text.Contains("nu coincide"));               // 3 000 = rândul 170
+        r10[0][RowAnnexes.C10Tax] = "2500.00";
+        Assert.Contains(RowAnnexes.Check("VEN12", V, annexes), i => i.Blocking && i.Text.Contains("nu coincide"));
+
+        // 4D peste rândul 0901 și 6D peste rândul 120 — blocante
+        r4[0][RowAnnexes.C4Income] = "70000.00";
+        r6[0][RowAnnexes.C6Pct] = "0";
+        RowAnnexes.ApplyTotals("VEN12", v, annexes);
+        TaxForms.ApplyFormulas(TaxForms.Ven12, v);
+        issues = RowAnnexes.Check("VEN12", V, annexes).ToList();
+        Assert.Contains(issues, i => i.Blocking && i.Text.Contains("0901"));
+        Assert.Contains(issues, i => i.Blocking && i.Text.Contains("col.4") && i.Text.Contains("6D"));
+        // 8D: 2 metode × 4 termene, manuale
+        Assert.Equal(8, TaxForms.Ven12.Boxes.Count(b => b.Section == Ven12Annexes.S8D && b.Kind == BoxKind.Manual));
+    }
+
+    [Fact]
     public void Ipc21_other_income_sources_totals_control_sum_and_dividends_table()
     {
         var v = new Dictionary<string, BoxValue>();
@@ -198,6 +255,34 @@ public class TaxTests(PostgresFixture pg)
         Assert.Contains(ven.Issues, i => i.Blocking && i.Text.Contains("110"));
         var ven2 = await tax.SaveManualAsync(co, ven.Id, new Dictionary<string, decimal> { ["110"] = 12 }, null);
         Assert.Equal(decimal.Round(ven2["090"] * 0.12m, 2), ven2["120"]);
+
+        // anexele cu rânduri: 4D → rândurile 0902 / 140, 6D → 130, 10D = rândul 170; se preiau în versiunea următoare
+        Assert.Equal(0m, ven2["0902"]);
+        var tooBig = await tax.SaveAnnexRowsAsync(co, ven2.Id, RowAnnexes.Ven12_4D,
+            [new() { [RowAnnexes.C4Code] = "4c", [RowAnnexes.C4Law] = "Codul fiscal nr.1163/1997, art.51³", [RowAnnexes.C4Income] = "1000000" }], null);
+        Assert.Contains(tooBig.Issues, i => i.Blocking && i.Text.Contains("0901"));
+        var exempt = Math.Floor(ven2["0901"] / 2);
+        var ven3 = await tax.SaveAnnexRowsAsync(co, ven2.Id, RowAnnexes.Ven12_4D,
+            [new() { [RowAnnexes.C4Code] = "4c", [RowAnnexes.C4Law] = "Codul fiscal nr.1163/1997, art.51³", [RowAnnexes.C4Income] = exempt.ToString(System.Globalization.CultureInfo.InvariantCulture) }], null);
+        Assert.Equal(exempt, ven3["0902"]);
+        Assert.Equal(decimal.Round(exempt * 0.12m, 2), ven3["140"]);
+        Assert.Equal(ven3["0901"] - exempt, ven3["090"]);
+        Assert.DoesNotContain(ven3.Issues, i => i.Blocking && i.Text.Contains("Anexa 4D"));
+        ven3 = await tax.SaveAnnexRowsAsync(co, ven3.Id, RowAnnexes.Ven12_6D,
+            [new() { [RowAnnexes.C6Code] = "6b", [RowAnnexes.C6Law] = "Codul fiscal nr.1163/1997, art.49 lit.b)", [RowAnnexes.C6Tax] = "10", [RowAnnexes.C6Pct] = "25" }], null);
+        Assert.Equal(2.5m, ven3["130"]);
+        Assert.Equal(ven3["120"] - 2.5m, ven3["150"]);
+        ven3 = await tax.SaveAnnexRowsAsync(co, ven3.Id, RowAnnexes.Ven12_10D,
+            [new() { [RowAnnexes.C10Sub] = "S01", [RowAnnexes.C10Cuatm] = "0100", [RowAnnexes.C10Tax] = "1" }], null);
+        Assert.Equal("1", ven3.Annexes[RowAnnexes.Ven12_10D][0][RowAnnexes.C10Nr]);
+        Assert.Contains(ven3.Issues, i => i.Text.Contains("Anexa 10D"));
+        await Assert.ThrowsAsync<ValidationException>(() => tax.SaveAnnexRowsAsync(co, ven3.Id, RowAnnexes.Ven12_6D,
+            [new() { [RowAnnexes.C6Code] = "6b", [RowAnnexes.C6Tax] = "zece" }], null));
+        await Assert.ThrowsAsync<DomainException>(() => tax.SaveAnnexRowsAsync(co, ven3.Id, "Anexa inexistentă", [], null));
+        await Assert.ThrowsAsync<DomainException>(() => tax.SaveManualAsync(co, ven3.Id, new Dictionary<string, decimal> { ["0902"] = 1 }, null));
+        var ven4 = await tax.GenerateAsync(co, "VEN12", new DateOnly(2026, 1, 1));
+        Assert.Equal((exempt, 2.5m), (ven4["0902"], ven4["130"]));
+        Assert.Single(ven4.Annexes[RowAnnexes.Ven12_10D]);
 
         // ---- IPC21, februarie 2026: din calculul salariului contabilizat
         var pay = new PayrollService(t.Db, b.S);

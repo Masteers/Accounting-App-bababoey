@@ -247,16 +247,25 @@ public sealed class TaxDeclarationView : MdiView
         if (form.Boxes.Count > 0) tabs.Add(new TabItem { Header = "Formularul", Content = _boxes });
         // anexele cu rânduri fixe (VEN12 1D, 1.1D, 2D, 2.1D, 7D): câte o filă, în ordinea formularului
         _sectionGrids.Clear();
-        foreach (var sec in form.Boxes.Where(b => b.Section is not null).GroupBy(b => b.Section!).OrderBy(g => SectionOrder(g.Key)))
+        var annexTabs = new List<(decimal Order, TabItem Tab)>();
+        foreach (var sec in form.Boxes.Where(b => b.Section is not null).GroupBy(b => b.Section!))
         {
             var g = NewBoxGrid();
             ConfigureBoxGrid(g);
             g.ItemsSource = sec.Select(Row).ToList();
             _sectionGrids.Add(g);
-            tabs.Add(new TabItem { Header = sec.Key, Content = g });
+            annexTabs.Add((SectionOrder(sec.Key), new TabItem { Header = sec.Key, Content = g }));
         }
+        // anexele cu rânduri completate în program (VEN12 4D, 6D, 10D): fila apare și când anexa este goală
+        foreach (var a in RowAnnexes.For(_d.FormCode))
+        {
+            var rows = _d.Annexes.GetValueOrDefault(a.Name) ?? [];
+            annexTabs.Add((SectionOrder(a.Tab), new TabItem { Header = $"{a.Tab} ({rows.Count})", Content = RowAnnexTab(a, rows) }));
+        }
+        tabs.AddRange(annexTabs.OrderBy(x => x.Order).Select(x => x.Tab));   // ordinea formularului: 1D, 1.1D, 2D, 2.1D, 4D, 6D, 7D, 8D, 10D
         foreach (var (name, rows) in _d.Annexes)
         {
+            if (RowAnnexes.Get(_d.FormCode, name) is not null) continue;
             if (name == Irm19.Annex) { tabs.Add(new TabItem { Header = $"Înscrierile IRM19 ({rows.Count})", Content = Irm19Tab(rows) }); continue; }
             // coloanele se leagă prin poziție: numele coloanelor oficiale pot conține virgule sau paranteze
             var keys = TaxForms.ColumnsOf(name, rows);
@@ -338,6 +347,65 @@ public sealed class TaxDeclarationView : MdiView
     }
 
     public sealed record Irm19Row(Dictionary<string, string> Source, string[] Cells);
+
+    /// <summary>Fila unei anexe cu rânduri (VEN12 4D, 6D, 10D): tabelul, rândul TOTAL și butoanele de adăugare / modificare / ștergere.</summary>
+    private Control RowAnnexTab(RowAnnexDef a, List<Dictionary<string, string>> rows)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        string Cell(Dictionary<string, string> r, string k) =>
+            a.IsNumeric(k) && decimal.TryParse(r.GetValueOrDefault(k), System.Globalization.NumberStyles.Number, inv, out var v) ? Fmt.MoneyZero(v) : r.GetValueOrDefault(k) ?? "";
+        var items = rows.Select(r => new Irm19Row(r, [.. a.Columns.Select(k => Cell(r, k))])).ToList();
+        if (rows.Count > 0)   // rândul TOTAL al formularului: doar coloanele de sume (procentele nu se adună)
+            items.Add(new Irm19Row([], [.. a.Columns.Select((k, i) => i == 0 ? "TOTAL"
+                : a.IsNumeric(k) && k != RowAnnexes.C6Pct ? Fmt.MoneyZero(RowAnnexes.Total(rows, k)) : "")]));
+        var g = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single, ItemsSource = items };
+        for (var i = 0; i < a.Columns.Length; i++)
+        {
+            var c = new DataGridTextColumn { Header = a.Columns[i], Binding = new Avalonia.Data.Binding($"Cells[{i}]"), Width = DataGridLength.Auto };
+            if (a.IsNumeric(a.Columns[i])) c.CellStyleClasses.Add("num");
+            g.Columns.Add(c);
+        }
+        Dictionary<string, string>? Selected() => (g.SelectedItem as Irm19Row)?.Source is { Count: > 0 } r ? r : null;
+        async Task SaveAsync(List<Dictionary<string, string>> list) =>
+            Reload(await _ws.Services.Tax.SaveAnnexRowsAsync(_d.CompanyId, _d.Id, a.Name, list, _note.Text));
+        async Task EditAsync(Dictionary<string, string>? existing)
+        {
+            if (!Editable) { await Dialogs.InfoAsync(OwnerWindow, $"Declarația este „{DeclarationStatus.NameOf(_d.Status)}” și nu se mai modifică."); return; }
+            var row = await RowAnnexDialog.ShowAsync(OwnerWindow, a, existing);
+            if (row is null) return;
+            var list = rows.ToList();
+            var i = existing is null ? -1 : list.FindIndex(x => ReferenceEquals(x, existing));
+            if (i >= 0) list[i] = row; else list.Add(row);
+            await SaveAsync(list);
+        }
+        g.DoubleTapped += (_, _) => { if (Selected() is { } r) _ = Guard(() => EditAsync(r)); };
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 0, 3) };
+        void B(string icon, string text, string tip, Func<Task> act)
+        {
+            var b = FormBuilder.Tool(icon, text, tip, () => _ = Guard(act));
+            b.IsEnabled = Editable;
+            bar.Children.Add(b);
+        }
+        B("new", "Adaugă rând", $"Rând nou în {a.Tab}", () => EditAsync(null));
+        B("edit", "Modifică", "Modifică rândul selectat", async () =>
+        {
+            if (Selected() is { } r) await EditAsync(r); else await Dialogs.InfoAsync(OwnerWindow, "Selectați un rând.");
+        });
+        B("delete", "Șterge rândul", "Șterge rândul selectat", async () =>
+        {
+            if (Selected() is not { } r) { await Dialogs.InfoAsync(OwnerWindow, "Selectați un rând."); return; }
+            if (!await Dialogs.ConfirmAsync(OwnerWindow, $"Ștergeți rândul {rows.IndexOf(r) + 1} din {a.Tab}?")) return;
+            await SaveAsync(rows.Where(x => !ReferenceEquals(x, r)).ToList());
+        });
+        var note = new TextBlock { Text = a.Note, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4), Opacity = 0.8 };
+        var dock = new DockPanel();
+        DockPanel.SetDock(note, Dock.Top);
+        DockPanel.SetDock(bar, Dock.Top);
+        dock.Children.Add(note);
+        dock.Children.Add(bar);
+        dock.Children.Add(g);
+        return dock;
+    }
 
     private List<Dictionary<string, string>> ManualRows() =>
         (_d.Annexes.GetValueOrDefault(Irm19.Annex) ?? []).Where(r => r.GetValueOrDefault(Irm19.ManualKey) == "1").ToList();
@@ -500,8 +568,17 @@ public sealed class TaxDeclarationView : MdiView
                 t.Rows.Add(["", sec.Key.ToUpperInvariant() + " (rândurile completate)", ""]);
                 foreach (var b in filled) t.Rows.Add([b.Code, b.Label, Fmt.MoneyZero(_d[b.Code])]);
             }
+            // anexele cu rânduri (VEN12 4D, 6D, 10D): fiecare rând, coloanele separate prin „|”
+            foreach (var a in RowAnnexes.For(_d.FormCode))
+            {
+                var rows = _d.Annexes.GetValueOrDefault(a.Name) ?? [];
+                if (rows.Count == 0) { doc.Notes.Add($"{a.Tab}: nu are rânduri completate."); continue; }
+                t.Rows.Add(["", a.Name.ToUpperInvariant() + " — " + string.Join(" | ", a.Columns), ""]);
+                foreach (var ar in rows) t.Rows.Add(["", string.Join(" | ", a.Columns.Select(k => ar.GetValueOrDefault(k) ?? "")), ""]);
+            }
             doc.Table = t;
-            foreach (var (name, rows) in _d.Annexes) doc.Notes.Add($"{name}: {rows.Count} rânduri (se tipăresc din fila anexei).");
+            foreach (var (name, rows) in _d.Annexes.Where(x => RowAnnexes.Get(_d.FormCode, x.Key) is null))
+                doc.Notes.Add($"{name}: {rows.Count} rânduri (se tipăresc din fila anexei).");
         }
         foreach (var i in _d.Issues) doc.Notes.Add((i.Blocking ? "EROARE: " : "Avertisment: ") + i.Text);
         doc.Signatures.AddRange(_d.FormCode == "IRM19" ? [("Persoana responsabilă", null)] : [("Conducător", null), ("Contabil-șef", null)]);

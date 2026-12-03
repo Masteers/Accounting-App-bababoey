@@ -124,12 +124,14 @@ public static class TaxForms
             new("070", "Venitul impozabil fără pierderile fiscale ale anilor precedenți (persoane juridice)", BoxKind.Formula, "max(040-050-060,0)"),
             new("080", "Pierderile fiscale reportate din perioadele precedente, permise spre deducere (≤ rândul 070)", BoxKind.Manual),
             new("0901", "Venitul impozabil până la aplicarea facilităților fiscale", BoxKind.Formula, "070-080"),
-            new("0902", "Venitul scutit de impozitare (anexa 4D)", BoxKind.Manual),
+            new("0902", "Venitul scutit de impozitare (anexa 4D, totalul col.3)", BoxKind.Computed, Hint: "din fila „Anexa 4D”"),
             new("090", "Suma venitului impozabil", BoxKind.Formula, "0901-0902"),
             new("100", "Suma pierderilor fiscale (rezultatul negativ de la rândul 070)", BoxKind.Formula, "max(050+060-040,0)"),
             new("110", "Cota impozitului pe venit, %", BoxKind.Manual, Hint: "se confirmă de contabil pentru perioada declarată"),
             new("120", "Suma impozitului pe venit (rândul 090 × rândul 110)", BoxKind.Formula, "090*110/#100"),
-            new("130", "Facilitățile fiscale acordate din impozitul calculat (anexa 6D)", BoxKind.Manual),
+            new("130", "Facilitățile fiscale acordate din impozitul calculat (anexa 6D, totalul col.5)", BoxKind.Computed, Hint: "din fila „Anexa 6D”"),
+            new("140", "Facilitățile acordate sub formă de scutire a venitului din rândul 0902 (anexa 4D, col.4; informativ)", BoxKind.Computed,
+                Hint: "din fila „Anexa 4D”; nu intră în rândurile 150–200"),
             new("150", "Impozitul pe venit în perioada fiscală curentă, exceptând facilitățile (120 – 130)", BoxKind.Formula, "120-130"),
             .. Ven12Annexes.Foreign,
             new("1601", "Impozitul pe venit achitat în străinătate (anexa 7D, rândul 16020)", BoxKind.Formula, "7D.16020"),
@@ -140,6 +142,7 @@ public static class TaxForms
             new("180", "Suma totală a impozitului achitat în perioada fiscală (1801 + 1802)", BoxKind.Formula, "1801+1802"),
             new("190", "Total impozitul pe venit spre plată (150 – 160 – 180)", BoxKind.Formula, "max(150-160-180,0)"),
             new("200", "Suma plății în plus a impozitului pe venit (160 + 180 – 150)", BoxKind.Formula, "max(160+180-150,0)"),
+            .. Ven12Annexes.Installments,
         ],
         "până la 25 martie a anului următor perioadei fiscale (de confirmat)");
 
@@ -268,6 +271,9 @@ public static class TaxForms
         [Ials21.Annex] = Ials21.Columns,
         [Ials21.DependentsAnnex] = [Ials21.DNr, Ials21.DEmployee, Ials21.DN, Ials21.DH],
         [Isapti17.Annex] = Isapti17.Columns,
+        [RowAnnexes.Ven12_4D] = RowAnnexes.All[0].Columns,
+        [RowAnnexes.Ven12_6D] = RowAnnexes.All[1].Columns,
+        [RowAnnexes.Ven12_10D] = RowAnnexes.All[2].Columns,
     };
 
     /// <summary>Coloanele vizibile ale unei anexe, în ordinea oficială (cheile „@…” sunt interne).</summary>

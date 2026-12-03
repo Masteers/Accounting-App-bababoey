@@ -986,12 +986,34 @@ public class ShellTests
         var vv = (TaxDeclarationView)main.Host.Active!.View;
         main.Host.Active!.ToggleMaximize();
         await WaitUntil(() => vv.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.ItemsSource is IEnumerable<TabItem> ti
-                              && ti.Select(t => t.Header as string).SequenceEqual(["Formularul", "Anexa 1D", "Anexa 1.1D", "Anexa 2D", "Anexa 2.1D", "Anexa 7D"]));
+                              && ti.Select(t => t.Header as string).SequenceEqual(["Formularul", "Anexa 1D", "Anexa 1.1D", "Anexa 2D", "Anexa 2.1D",
+                                  "Anexa 4D (0)", "Anexa 6D (0)", "Anexa 7D", "Anexa 8D", "Anexa 10D (0)"]));
         vv.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 4;
         await WaitUntil(() => vv.GetVisualDescendants().OfType<DataGrid>().Any(g => g.IsVisible && g.ItemsSource is IEnumerable<TaxDeclarationView.BoxRow> r
                                                                                 && r.Any(x => x.Code == "2.1D.03046.4")));
         await Task.Delay(200);
         Snap(main, "48_ven12_anexa_2_1d.png");
+
+        // VEN12 anexa 4D: rânduri introduse de contabil; totalul col.3 → rândul 0902, col.4 (× 12%) → rândul 140
+        // exemplul din modul de completare (10 000 lei); firma de test are venit impozabil mai mic → eroarea blocantă „0902 > 0901” apare în captură
+        var exempt = 10000m;
+        ven = await services.Tax.SaveAnnexRowsAsync(co.Id, ven.Id, RowAnnexes.Ven12_4D,
+            [new() { [RowAnnexes.C4Code] = "4c", [RowAnnexes.C4Law] = "Codul fiscal nr.1163-XIII din 24.04.1997 (art.51³)",
+                     [RowAnnexes.C4Income] = exempt.ToString(System.Globalization.CultureInfo.InvariantCulture) }], null);
+        Assert.Equal(exempt, ven["0902"]);
+        ven = await services.Tax.GenerateAsync(co.Id, "VEN12", new DateOnly(2026, 1, 1));   // versiune nouă (fila precedentă rămâne deschisă); rândurile se preiau
+        Assert.Equal((exempt, 1200m), (ven["0902"], ven["140"]));
+        Assert.Contains(ven.Issues, i => i.Blocking && i.Text.Contains("0901"));
+        Assert.DoesNotContain(ven.Issues, i => i.Text.Contains("Anexa 6D"));          // 6D goală — fără verificări
+        await TaxDeclarationView.OpenAsync(main.Workspace, ven.Id);
+        var v4 = (TaxDeclarationView)main.Host.Active!.View;
+        main.Host.Active!.ToggleMaximize();
+        await WaitUntil(() => v4.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.ItemsSource is IEnumerable<TabItem> ti
+                              && ti.Any(t => t.Header as string == "Anexa 4D (1)"));
+        v4.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 5;
+        await WaitUntil(() => v4.GetVisualDescendants().OfType<DataGrid>().Any(g => g.IsVisible && g.Columns.Any(c => c.Header as string == RowAnnexes.C4Benefit)));
+        await Task.Delay(200);
+        Snap(main, "49_ven12_anexa_4d.png");
 
         // calendarul fiscal: TVA12 lunar (plătitor de TVA), VEN12 anual
         var cal = new TaxCalendarView(main.Workspace);
