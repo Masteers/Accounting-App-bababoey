@@ -31,10 +31,18 @@ public static class AppConfig
     public static string UserConfigPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Contabilitate_Enterprise", "appsettings.json");
 
-    public static void SaveUserConnection(string connectionString)
+    /// <summary>true dacă setările salvate indică baza locală inclusă (serverul se pornește de program, D-082).</summary>
+    public static bool IsLocal(string source)
+    {
+        try { return File.Exists(source) && JsonNode.Parse(File.ReadAllText(source))?["LocalServer"]?.GetValue<bool>() == true; }
+        catch { return false; }
+    }
+
+    public static void SaveUserConnection(string connectionString, bool localServer = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(UserConfigPath)!);
         var json = new JsonObject { ["ConnectionStrings"] = new JsonObject { ["Main"] = connectionString } };
+        if (localServer) json["LocalServer"] = true;
         File.WriteAllText(UserConfigPath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(UserConfigPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);   // conține parola

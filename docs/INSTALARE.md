@@ -7,6 +7,20 @@ Programul este un singur fișier executabil, fără alte dependențe (.NET este 
 | Windows 10/11 (64 biți) | `ContabilitateEnterprise.exe` |
 | Linux (64 biți) | `ContabilitateEnterprise` (`chmod +x ContabilitateEnterprise`, apoi `./ContabilitateEnterprise`) |
 
+## 0. Windows — pachetul complet (fără alte instalări)
+
+Arhiva **`ContabilitateEnterprise-windows-complet.zip`** conține programul și un server PostgreSQL 17 portabil (dosarul `pgsql`):
+
+1. Dezarhivați toată arhiva într-un dosar (ex. `C:\Contabilitate`) — `ContabilitateEnterprise.exe` și dosarul `pgsql` trebuie să rămână împreună.
+2. Porniți **`ContabilitateEnterprise.exe`**. La prima pornire programul creează singur baza de date locală (~30 de secunde), apoi cere crearea contului de administrator.
+3. Gata — de fiecare dată programul pornește serverul local și îl oprește la închidere. Nu se instalează niciun serviciu Windows și nu sunt necesare drepturi de administrator.
+
+- Datele: `%LOCALAPPDATA%\Contabilitate_Enterprise\pgdata` (jurnalul serverului: `pgserver.log` în același dosar). Serverul ascultă doar pe `localhost`, cu o parolă generată aleator la prima pornire, păstrată în setările conexiunii (`%APPDATA%\Contabilitate_Enterprise\appsettings.json`).
+- Dacă apare mesajul despre **Microsoft Visual C++ Redistributable**, instalați-l de la Microsoft (https://aka.ms/vs/17/release/vc_redist.x64.exe) și reporniți programul.
+- Copie de siguranță: cu programul închis, copiați dosarul `pgdata`; sau, cu programul pornit, `pgsql\bin\pg_dump -h localhost -p 55432 -U contabil -Fc contabilitate > copie.dump`.
+- Pentru lucrul în rețea (mai mulți utilizatori pe aceeași bază) folosiți un server PostgreSQL instalat (secțiunea 1): **Fișier → Conexiune la baza de date**.
+- Licența PostgreSQL: `pgsql\server_license.txt`.
+
 ## 1. Serverul de baze de date (o singură dată)
 
 Programul păstrează datele în **PostgreSQL 14 sau mai nou** (gratuit). Serverul poate fi pe același calculator sau pe un calculator din rețea, folosit de mai mulți utilizatori simultan.
@@ -17,7 +31,7 @@ Programul păstrează datele în **PostgreSQL 14 sau mai nou** (gratuit). Server
 
 ## 2. Prima pornire
 
-1. Porniți programul. Se deschide fereastra **Conexiune la baza de date**.
+1. Porniți programul. Se deschide fereastra **Conexiune la baza de date** (în pachetul Windows complet — doar dacă baza locală nu a putut fi creată; acolo există și butonul „Folosește baza locală inclusă”).
 2. Completați: server (`localhost` sau adresa calculatorului-server), port (`5432`), numele bazei (ex. `contabilitate`), utilizatorul și parola PostgreSQL. Lăsați bifat „Creează baza de date dacă nu există”.
 3. **Testează** → **Salvează**. Tabelele se creează automat.
 4. Creați contul de **administrator** al programului (login + parolă — diferite de parola PostgreSQL).

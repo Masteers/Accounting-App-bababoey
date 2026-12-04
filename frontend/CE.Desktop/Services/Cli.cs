@@ -22,6 +22,8 @@ public static class Cli
         if (cs is null) { Console.Error.WriteLine("Conexiunea la baza de date nu este configurată."); return 2; }
         return Task.Run(async () =>
         {
+            if (AppConfig.IsLocal(source)) await LocalDatabase.StartAsync(cs);
+            using var stop = new LocalStop();
             await using var s = new AppServices(cs, new ClientState());
             await s.MigrateAsync();
             var user = await s.Users.FindActiveForCliAsync(args[3]);
@@ -55,10 +57,12 @@ public static class Cli
             Console.Error.WriteLine("Utilizare: ContabilitateEnterprise --mcp --as <login>");
             return 2;
         }
-        var (cs, _) = AppConfig.Load();
+        var (cs, mcpSource) = AppConfig.Load();
         if (cs is null) { Console.Error.WriteLine("Conexiunea la baza de date nu este configurată."); return 2; }
         return Task.Run(async () =>
         {
+            if (AppConfig.IsLocal(mcpSource)) await LocalDatabase.StartAsync(cs);
+            using var stop = new LocalStop();
             await using var s = new AppServices(cs, new ClientState());
             var user = await s.Users.FindActiveForCliAsync(args[2]);
             if (user is null) { Console.Error.WriteLine($"Utilizatorul „{args[2]}” nu există sau este inactiv."); return 2; }
@@ -67,4 +71,10 @@ public static class Cli
             return 0;
         }).GetAwaiter().GetResult();
     }
+}
+
+/// <summary>Oprește la ieșire serverul local, dacă l-a pornit comanda din linia de comandă.</summary>
+internal sealed class LocalStop : IDisposable
+{
+    public void Dispose() => LocalDatabase.Stop();
 }

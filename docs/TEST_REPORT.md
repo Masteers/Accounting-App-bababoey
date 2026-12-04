@@ -5,7 +5,7 @@ Rulare: `dotnet test ContabilitateEnterprise.sln` — PostgreSQL 17 real, pornit
 | Proiect | Teste | Rezultat | Durata |
 |---|---:|---|---|
 | `backend/tests/CE.Tests` (integrare) | 76 | **toate trec** | ~9 min (include importul celei mai mari baze 1C: 168 370 înregistrări) |
-| `frontend/CE.Desktop.Tests` (interfață, headless + capturi) | 12 | **toate trec** | ~1,5 min |
+| `frontend/CE.Desktop.Tests` (interfață, headless + capturi) | 13 | **toate trec** | ~1,5 min |
 
 ## Scenariul contabil complet (`ScenarioTests`, nou)
 
@@ -46,6 +46,7 @@ Scenariul 14 (generarea și tipărirea facturilor) este acoperit de testele de i
 | `TaxTests.Company_duplicate_copies_configuration_not_identity_or_data` | duplicarea firmei: fără cod fiscal, cu CUATM/CAEM/regim/localitate și responsabili, fără documente; dezactivarea; CUATM invalid refuzat | ✔ |
 | `McpTests.Read_only_tools_list_documents_and_diagnose` | protocolul MCP (initialize, notificări, tools/list cu `readOnlyHint`, tools/call), cele 6 instrumente, diagnosticul documentului, erorile (parametri, document inexistent, instrument/metodă necunoscută, JSON invalid), bucla stdio | ✔ |
 | `ShellTests.Tax_declarations_calendar_and_invoice_vat_by_rate` | factura cu 20% și 8%: „Bază TVA 20% / TVA 20%”, „Bază TVA 8% / TVA 8%”, c/f organizație și partener, „Creează nou”; fereastra TVA12 (25 de boxe, tipul manual/calculat, antetul cu c/f), export CSV; calendarul fiscal (12 perioade TVA12, mai „Generată”); IRM19, IALS21, IU17, ISAPTI17, VEN12 cu filele anexelor în ordinea formularului și anexa 4D cu rânduri (capturile 44–49) | ✔ |
+| `LocalDatabaseTests.Bundled_server_is_created_migrated_stopped_and_restarted` | baza locală inclusă (D-082) cu binarele PostgreSQL 17 ale sistemului: initdb, port ≥ 55432, doar localhost, parolă de 36 de caractere, fișierul parolei șters, migrările, a doua configurare refuzată, oprire → conexiunea eșuează, repornire → schemele core/doc/tax există, parola greșită refuzată | ✔ |
 
 ## Repartizarea pe jurnale (D-067) — pe datele reale importate
 

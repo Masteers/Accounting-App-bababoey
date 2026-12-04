@@ -56,11 +56,30 @@ public sealed class ConnectionWindow : Window
         test.Click += async (_, _) => await TestAsync(save: false);
         ok.Click += async (_, _) => await TestAsync(save: true);
         cancel.Click += (_, _) => Close();
-        Content = new StackPanel
+        var panel = new StackPanel { Margin = new Thickness(8), Children = { form, new Border { Padding = new Thickness(10, 4), Child = _status } } };
+        if (LocalDatabase.Available)
         {
-            Margin = new Thickness(8),
-            Children = { form, new Border { Padding = new Thickness(10, 4), Child = _status }, FormBuilder.Buttons(test, ok, cancel) },
-        };
+            // pachetul cu serverul PostgreSQL inclus: baza se creează și pornește automat pe acest calculator (D-082)
+            var local = new Button { Content = "Folosește baza locală inclusă" };
+            ToolTip.SetTip(local, "Creează o bază de date pe acest calculator, cu serverul PostgreSQL din dosarul „pgsql” al programului.");
+            local.Click += async (_, _) =>
+            {
+                local.IsEnabled = false;
+                try
+                {
+                    Show("Se creează baza de date locală…", true);
+                    var cs = await LocalDatabase.SetupAsync(t => Show(t, true));
+                    AppConfig.SaveUserConnection(cs, localServer: true);
+                    ConnectionString = cs;
+                    Close();
+                }
+                catch (Exception e) { Show("Baza locală nu a putut fi creată: " + e.Message, false); }
+                finally { local.IsEnabled = true; }
+            };
+            panel.Children.Add(new Border { Padding = new Thickness(10, 0, 10, 6), Child = local });
+        }
+        panel.Children.Add(FormBuilder.Buttons(test, ok, cancel));
+        Content = panel;
     }
 
     private string Build(string database) => new NpgsqlConnectionStringBuilder

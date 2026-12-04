@@ -18,6 +18,7 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            desktop.Exit += (_, _) => LocalDatabase.Stop();   // serverul local inclus se oprește odată cu programul
             Dispatcher.UIThread.Post(async () => await StartAsync(desktop));
         }
         base.OnFrameworkInitializationCompleted();
@@ -29,6 +30,29 @@ public partial class App : Avalonia.Application
         var (cs, source) = AppConfig.Load();
         string? problem = null;
         AppServices? services = null;
+        if (cs is null && LocalDatabase.Available)
+        {
+            // pachetul Windows cu serverul inclus: prima pornire creează singură baza locală (D-082)
+            var wait = new Window
+            {
+                Title = "Contabilitate Enterprise", Width = 460, SizeToContent = SizeToContent.Height, CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                Content = new TextBlock { Margin = new Thickness(20), TextWrapping = Avalonia.Media.TextWrapping.Wrap, Text = "Se pregătește baza de date locală…" },
+            };
+            wait.Show();
+            try
+            {
+                cs = await LocalDatabase.SetupAsync(t => Dispatcher.UIThread.Post(() => ((TextBlock)wait.Content!).Text = t));
+                AppConfig.SaveUserConnection(cs, localServer: true);
+                source = AppConfig.UserConfigPath;
+            }
+            catch (Exception ex)
+            {
+                Program.LogCrash(ex);
+                problem = "Baza de date locală nu a putut fi creată: " + ex.Message + "\nPuteți indica un server PostgreSQL existent.";
+            }
+            finally { wait.Close(); }
+        }
         while (true)
         {
             if (cs is null || problem is not null)
@@ -42,6 +66,7 @@ public partial class App : Avalonia.Application
             services = new AppServices(cs);
             try
             {
+                if (AppConfig.IsLocal(source)) await LocalDatabase.StartAsync(cs);
                 await services.MigrateAsync();
                 break;
             }

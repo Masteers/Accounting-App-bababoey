@@ -1,5 +1,10 @@
 # PROGRESS
 
+
+## 2026-12-04 — Pachetul Windows complet ✅
+
+- `ContabilitateEnterprise-windows-complet.zip`: programul + PostgreSQL 17 portabil; prima pornire creează și pornește singură baza locală, fără alte instalări (D-082). Construire: `scripts/package-windows.sh`.
+
 ## 2026-12-01 — Companii, facturi cu TVA pe cote, declarații fiscale, server MCP ✅
 
 Realizat:
