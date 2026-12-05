@@ -1,0 +1,25 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Company>Contabilitate_Enterprise</Company>
+  </PropertyGroup>
+  <!--
+    Recunoașterea PDF-urilor scanate (Импорт из PDF) folosește OCR-ul local inclus în Windows 10/11 (Windows.Media.Ocr):
+    pe Windows (sau la publicarea pentru win-*) proiectele care folosesc CE.Infrastructure se compilează pentru
+    net10.0-windows10.0.19041.0, ceea ce definește simbolul WINDOWS. Pe Linux rămâne net10.0, fără OCR (D-090).
+    Se poate dezactiva cu -p:UseWindowsOcr=false.
+  -->
+  <PropertyGroup Condition="'$(UseWindowsOcr)' == '' and ('$(OS)' == 'Windows_NT' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win')))">
+    <UseWindowsOcr>true</UseWindowsOcr>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(UseWindowsOcr)' == 'true' and ('$(MSBuildProjectName)' == 'CE.Infrastructure' or '$(MSBuildProjectName)' == 'CE.Desktop' or '$(MSBuildProjectName)' == 'CE.Tests' or '$(MSBuildProjectName)' == 'CE.Desktop.Tests')">
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>

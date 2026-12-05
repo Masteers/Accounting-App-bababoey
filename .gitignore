@@ -1,0 +1,14 @@
+# Date reale ale clienților — confidențiale
+research/companies/
+Gristefauto SRL/
+# Programul compilat (exe + PostgreSQL inclus) — se reface cu dotnet publish
+ContabilitateEnterprise-windows-complet/
+.venv/
+__pycache__/
+bin/
+obj/
+*.user
+config/appsettings.Development.json
+frontend/CE.Desktop/appsettings.json
+TestResults/
+dist/
