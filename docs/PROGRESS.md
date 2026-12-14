@@ -1,6 +1,14 @@
 # PROGRESS
 
 
+
+## 2026-12-14 — Reluarea pe noul mediu; identificarea fără duplicate ✅
+
+- Analiza completă și documentația de continuitate: `docs/project-continuity/` (stare, arhitectură, mediu, changelog, pași următori, ghid).
+- Identificarea firmelor (IDNO → TVA → IBAN → denumire normalizată) și articolelor (cod → denumire) fără duplicate, cu oprire la conflicte (D-091); mai multe IBAN-uri per partener (migrarea 0023).
+- Comisioanele bancare separate de plățile salariale, cu dicționar de sinonime (D-092); raportul „Duplicate în nomenclatoare” (D-093).
+- Testat pe baza 1C reală Gristefauto SRL; 118 teste trec. PDF-urile reale Gristefauto nu sunt pe acest calculator (importul PDF real neretestat aici).
+
 ## 2026-12-04 — Pachetul Windows complet ✅
 
 - `ContabilitateEnterprise-windows-complet.zip`: programul + PostgreSQL 17 portabil; prima pornire creează și pornește singură baza locală, fără alte instalări (D-082). Construire: `scripts/package-windows.sh`.

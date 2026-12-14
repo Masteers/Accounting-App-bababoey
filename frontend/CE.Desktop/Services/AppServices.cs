@@ -33,6 +33,7 @@ public sealed class AppServices : IAsyncDisposable
         Posting = new PostingService(Db, Session);
         Reports = new ReportService(Db, Session);
         Catalogs = new CatalogService(Db, Session);
+        Duplicates = new DuplicateAuditService(Db, Session);
         Currencies = new CurrencyService(Db, Session);
         Import = new OneC77Importer(Db, Session);
         BankCash = new BankCashService(Db, Session);
@@ -66,6 +67,7 @@ public sealed class AppServices : IAsyncDisposable
     public IPostingService Posting { get; }
     public IReportService Reports { get; }
     public ICatalogService Catalogs { get; }
+    public IDuplicateAuditService Duplicates { get; }
     public ICurrencyService Currencies { get; }
     public IImportService Import { get; }
     public IBankCashService BankCash { get; }

@@ -757,3 +757,77 @@ public sealed class JournalClassificationView : ReportViewBase<JournalClassifica
         return Task.CompletedTask;
     }
 }
+
+/// <summary>
+/// Service → Duplicate în nomenclatoare (D-093): parteneri cu același cod fiscal / aceeași denumire normalizată / același IBAN
+/// și articole cu aceeași denumire sau același cod. Raportul doar arată grupurile (primul rând = elementul propus ca principal,
+/// cel mai folosit); dublu-clic deschide fișa elementului. Nimic nu se unește sau se șterge automat.
+/// </summary>
+public sealed class DuplicateAuditView : ReportViewBase<DuplicateAuditView.Row>
+{
+    public sealed record Row(string Catalog, string Kind, string Key, string Code, string Name, string FiscalCode, string Iban, string Documents, string Verdict,
+        bool IsHeader, Guid? Id, string KindCode);
+
+    public DuplicateAuditView(Workspace ws) : base(ws, null, null)
+    {
+        Title = $"Duplicate în nomenclatoare — {ws.Services.Session.CompanyName}";
+        From.IsVisible = To.IsVisible = false;
+        foreach (var t in Toolbar.Children.OfType<TextBlock>().ToList()) t.IsVisible = false;
+        AddGenerateButton();
+        Grid.Columns.Add(Col("Nomenclatorul", nameof(Row.Catalog), 110));
+        Grid.Columns.Add(Col("Tipul", nameof(Row.Kind), 190));
+        Grid.Columns.Add(Col("Cheia comună", nameof(Row.Key), 200));
+        Grid.Columns.Add(Col("Cod", nameof(Row.Code), 80));
+        Grid.Columns.Add(Col("Denumirea", nameof(Row.Name), 240));
+        Grid.Columns.Add(Col("Cod fiscal / cod articol", nameof(Row.FiscalCode), 130));
+        Grid.Columns.Add(Col("IBAN", nameof(Row.Iban), 200));
+        Grid.Columns.Add(Col("Documente", nameof(Row.Documents), 80, true));
+        Grid.Columns.Add(Col("Ce înseamnă", nameof(Row.Verdict), 0, minWidth: 260));
+    }
+
+    public override Size DefaultSize => new(1250, 560);
+    protected override string? RowClass(Row r) => r.IsHeader ? "total" : null;
+    protected override string? PrintSubtitle => Ws.Services.Session.CompanyName;
+
+    private static string KindName(string k) => k switch
+    {
+        "same_fiscal_code" => "Același cod fiscal",
+        "same_name" => "Aceeași denumire",
+        "same_name_other_code" => "Aceeași denumire, alt cod fiscal",
+        "same_iban" => "Același IBAN",
+        "item_same_name" => "Aceeași denumire",
+        "item_same_code" => "Același cod",
+        _ => k,
+    };
+
+    protected override async Task<IReadOnlyList<Row>> GenerateAsync()
+    {
+        var groups = await Ws.Services.Duplicates.AuditAsync(Ws.Services.Session.RequireCompany());
+        var rows = new List<Row>();
+        foreach (var g in groups)
+        {
+            var cat = g.Catalog switch { "counterparty" => "Parteneri", "material" => "Materiale", _ => "Mărfuri și servicii" };
+            rows.Add(new Row(cat, KindName(g.Kind), g.Key, "", $"{g.Members.Count} elemente", "", "", "", g.Verdict, true, null, g.Catalog));
+            var first = true;
+            foreach (var m in g.Members)
+            {
+                rows.Add(new Row("", first ? "principal propus" : "", "", m.Code, m.Name, m.FiscalCode ?? "", m.Iban ?? "", m.Documents.ToString(), "", false, m.Id, g.Catalog));
+                first = false;
+            }
+        }
+        var parties = groups.Count(g => g.Catalog == "counterparty");
+        ReportFooter = groups.Count == 0
+            ? "Nu s-au găsit duplicate."
+            : $"{groups.Count} grupuri: {parties} la parteneri, {groups.Count - parties} la articole. Nimic nu s-a modificat; unificarea se decide de contabil.";
+        return rows;
+    }
+
+    /// <summary>Dublu-clic: fișa elementului din nomenclator.</summary>
+    protected override async Task EditAsync(Row r)
+    {
+        if (r.Id is not { } id) return;
+        var item = await Ws.Services.Catalogs.GetAsync(Ws.Services.Session.RequireCompany(), r.KindCode, id);
+        if (!Ws.Host.TryActivate("catalog:" + id))
+            Ws.Host.Open(new CatalogFormView(Ws, CE.Platform.Catalogs.CatalogRegistry.Get(r.KindCode), item), "catalog:" + id);
+    }
+}

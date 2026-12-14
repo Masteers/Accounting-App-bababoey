@@ -249,6 +249,7 @@ public sealed class MainWindow : Window
             Item("_Data de lucru...", () => _workingDate.Focus(), icon: "calendar"),
             Item("_Perioade contabile...", OpenPeriods),
             Item("_Clasificarea documentelor pe jurnale", () => Open(new JournalClassificationView(_ws)), icon: "journal"),
+            Item("_Duplicate în nomenclatoare", () => Open(new DuplicateAuditView(_ws), "duplicates:" + s.CompanyId), enabled: s.Can(Permissions.ViewReports), icon: "report"),
             Item("Parametrii de _salarizare...", () => Open(new PayrollParamsView(_ws), "payroll-params:" + s.CompanyId), icon: "settings"),
             new Separator(),
             Item("_Utilizatori", () => _host.Open(new UserListView(_ws), "users"), enabled: s.Can(Permissions.ManageUsers), icon: "users"),

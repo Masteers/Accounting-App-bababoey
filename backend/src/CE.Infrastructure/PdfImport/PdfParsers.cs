@@ -467,19 +467,17 @@ internal static class MaibStatementParser
         return Regex.Replace(s, @"\s+", " ").Trim();
     }
 
-    /// <summary>Comisioane bancare, plăți la buget (Trezoreria de Stat) sau plăți către parteneri.</summary>
+    /// <summary>Comision bancar, plată salarială, plată la buget (Trezoreria de Stat) sau partener — dicționarul din BankOperationClassifier (D-092).</summary>
     public static void Categorize(BankTransaction tx, string? bankFiscal)
     {
         var p = PdfRecognizer.Norm(tx.Purpose ?? "");
         var n = PdfRecognizer.Norm(tx.CounterpartyName ?? "");
-        // comisioanele și plățile la buget sunt ieșiri; o intrare de la bancă (ex. decontarea plăților cu cardul) rămâne „other”
-        if (tx.Direction < 0 && ((bankFiscal is not null && tx.CounterpartyFiscalCode == bankFiscal) || Regex.IsMatch(p, @"^COM\.|^COMIS|\bCOMISION")))
-            tx.Category = "commission";
-        else if (tx.Direction < 0 && (n.Contains("TREZORERIA") || (tx.CounterpartyIban?.Contains("TRG") ?? false) || p.StartsWith("/P/")))
-            tx.Category = "treasury";
-        else if (bankFiscal is not null && tx.CounterpartyFiscalCode == bankFiscal)
-            tx.Category = "other";
-        else tx.Category = tx.CounterpartyFiscalCode is null && tx.CounterpartyIban is null ? "other" : "partner";
+        var isBank = bankFiscal is not null && tx.CounterpartyFiscalCode == bankFiscal;
+        var isTreasury = n.Contains("TREZORERIA") || (tx.CounterpartyIban?.Contains("TRG") ?? false) || p.StartsWith("/P/");
+        var r = CE.Platform.Matching.BankOperationClassifier.Classify(tx.Direction, tx.Purpose, tx.CounterpartyName, isBank, isTreasury,
+            tx.CounterpartyFiscalCode is not null || tx.CounterpartyIban is not null);
+        tx.Category = r.Category;
+        tx.CategoryReason = r.Reason;
     }
 }
 

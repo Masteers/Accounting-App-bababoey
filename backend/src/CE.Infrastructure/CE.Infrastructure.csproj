@@ -10,6 +10,10 @@
     <PackageReference Include="Docnet.Core" Version="2.6.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- testele de integrare folosesc direct constructorul documentelor din import (PdfDocumentBuilder) pe datele reale -->
+    <InternalsVisibleTo Include="CE.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <EmbeddedResource Include="..\..\..\migrations\*.sql" LogicalName="migrations.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Import\OneC77Documents.json" LogicalName="OneC77Documents.json" />
   </ItemGroup>

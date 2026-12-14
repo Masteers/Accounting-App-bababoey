@@ -32,7 +32,14 @@ public class LocalDatabaseTests
 
             await using (var s = new AppServices(cs, new ClientState())) await s.MigrateAsync();
             Assert.Contains($"port = {b.Port}", await File.ReadAllTextAsync(Path.Combine(data, "postgresql.conf")));   // portul fix din șirul de conexiune
-            await Assert.ThrowsAsync<InvalidOperationException>(() => LocalDatabase.SetupAsync());          // a doua configurare peste aceleași date — refuzată
+            // setările pierdute peste aceleași date: SetupAsync reface accesul (parolă nouă, același port), datele rămân (RecoverAsync)
+            var recovered = await LocalDatabase.SetupAsync();
+            var rb = new NpgsqlConnectionStringBuilder(recovered);
+            Assert.Equal((b.Port, LocalDatabase.DatabaseName), (rb.Port, rb.Database));
+            Assert.NotEqual(b.Password, rb.Password);
+            await using (var old = new NpgsqlConnection(cs)) await Assert.ThrowsAsync<PostgresException>(() => old.OpenAsync());   // parola veche nu mai merge
+            cs = recovered;
+            Assert.Contains("scram-sha-256", await File.ReadAllTextAsync(Path.Combine(data, "pg_hba.conf")));                     // pg_hba restaurat
 
             LocalDatabase.Stop();
             await Assert.ThrowsAnyAsync<Exception>(async () => { await using var c = new NpgsqlConnection(cs); await c.OpenAsync(); });

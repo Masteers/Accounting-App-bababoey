@@ -7,6 +7,7 @@ using CE.Platform.Accounting;
 using CE.Platform.Catalogs;
 using CE.Platform.Common;
 using CE.Platform.Documents;
+using CE.Platform.Matching;
 using CE.Platform.PdfImport;
 using Dapper;
 using Npgsql;
@@ -59,8 +60,11 @@ internal sealed class PdfDocumentBuilder
     /// <summary>Contul impozitului reținut la sursa de plată: setarea firmei, altfel 534.3.</summary>
     private string SourceTaxAccount { get; set; } = "534.3";
 
+    private string _fileName = "";
+
     public async Task<PdfDraft> BuildAsync(RecognitionResult r, string fileName)
     {
+        _fileName = fileName;
         _accounts = await ChartService.LoadAsync(_c, _tx, _co.Id);
         async Task<string?> Setting(string key) => await _c.ExecuteScalarAsync<string?>("""
             select value #>> '{}' from core.company_setting where company_id=@co and key=@key and valid_from <= current_date
@@ -101,25 +105,60 @@ internal sealed class PdfDocumentBuilder
         public string Name { get; set; } = "";
     }
 
+    private List<PartyRecord>? _parties;
+
+    /// <summary>Partenerii firmei cu toate IBAN-urile (contul principal + ref.counterparty_iban), încărcați o singură dată.</summary>
+    private async Task<List<PartyRecord>> PartiesAsync()
+    {
+        if (_parties is not null) return _parties;
+        var rows = await _c.QueryAsync<(Guid Id, string Code, string Name, string? FullName, string? FiscalCode, string? VatCode, string? Iban, string? Extra)>("""
+            select a.id, a.code, a.name, p.full_name, p.fiscal_code, p.vat_code, p.iban,
+                   (select string_agg(x.iban, ',') from ref.counterparty_iban x where x.counterparty_id = a.id) as extra
+              from ref.analytic a join ref.counterparty p on p.id = a.id
+             where a.company_id=@co and a.kind_code='counterparty' and not a.is_marked_deleted
+            """, new { co = _co.Id }, _tx);
+        return _parties = rows.Select(r => new PartyRecord(r.Id, r.Code, r.Name, r.FullName, r.FiscalCode, r.VatCode,
+            new[] { r.Iban }.Concat((r.Extra ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)).Where(i => !string.IsNullOrEmpty(i)).Select(i => i!).ToList())).ToList();
+    }
+
+    /// <summary>
+    /// Partenerul documentului, fără duplicate (D-091): IDNO → cod TVA → IBAN → denumirea normalizată (PartyMatcher).
+    /// Contradicțiile opresc asocierea; o firmă cu adevărat nouă se creează doar cu cod fiscal (datele reale din document, nimic inventat).
+    /// </summary>
     public async Task<Guid?> CounterpartyAsync(PartyInfo p, string role)
     {
-        if (p.FiscalCode is null)
+        var all = await PartiesAsync();
+        var m = PartyMatcher.Match(new PartyQuery(p.Name, p.FiscalCode, p.VatCode, p.Iban), all);
+        foreach (var n in m.Notes) Notes.Add($"{role}: {n}");
+        if (m.Conflicts.Count > 0)
         {
-            Unresolved.Add($"{role} „{p.Name}”: lipsește codul fiscal — partenerul nu se alege doar după denumire. Selectați-l manual.");
+            foreach (var c in m.Conflicts) Unresolved.Add($"{role} „{p.Name}”: {c}");
             return null;
         }
-        var found = await _c.QueryFirstOrDefaultAsync<Cp>("""
-            select a.id, a.name from ref.analytic a join ref.counterparty p on p.id = a.id
-             where a.company_id=@co and a.kind_code='counterparty' and not a.is_marked_deleted and p.fiscal_code=@fc
-             order by a.code limit 1
-            """, new { co = _co.Id, fc = p.FiscalCode }, _tx);
-        if (found is not null) return found.Id;
+        if (m.Match is { } found)
+        {
+            if (m.Basis == MatchBasis.Name && p.FiscalCode is null)
+                Unresolved.Add($"{role} „{p.Name}” a fost asociat doar după denumire cu {found.Name} (cod {found.Code}); documentul nu are cod fiscal — confirmați partenerul în documentul pregătit.");
+            await RememberIbanAsync(found, p);
+            return found.Id;
+        }
+        if (m.Candidates.Count > 0)
+        {
+            Unresolved.Add($"{role} „{p.Name}”" + (p.FiscalCode is null ? "" : $" (IDNO {p.FiscalCode})") + ": nu este identificat sigur. Propuneri: " +
+                           string.Join("; ", m.Candidates.Select(c => $"{c.Name} (cod {c.Code}{(c.FiscalCode is null ? "" : ", IDNO " + c.FiscalCode)})")) + ".");
+            return null;
+        }
+        if (p.FiscalCode is null)
+        {
+            Unresolved.Add($"{role} „{p.Name}”: lipsește codul fiscal și nu există în nomenclator — partenerul nu se creează doar după denumire. Selectați-l sau creați-l manual.");
+            return null;
+        }
         if (!_canCreate)
         {
             Unresolved.Add($"{role} {p.Name} (IDNO {p.FiscalCode}) nu există în nomenclator, iar utilizatorul nu are dreptul de a crea parteneri.");
             return null;
         }
-        var name = CleanName(p.Name ?? "") is { Length: > 0 } n ? n : $"Partener {p.FiscalCode}";
+        var name = CleanName(p.Name ?? "") is { Length: > 0 } n2 ? n2 : $"Partener {p.FiscalCode}";
         var def = CatalogRegistry.Get("counterparty");
         var item = new CatalogItem { Base = new AnalyticItem { KindCode = "counterparty", Name = Trunc(name, 150) } };
         item["full_name"] = Trunc(name, 300);
@@ -127,7 +166,8 @@ internal sealed class PdfDocumentBuilder
         item["vat_code"] = p.VatCode is { } v && Regex.IsMatch(v, "^[0-9]{1,13}$") ? v : null;
         item["is_resident"] = true;
         item["legal_address"] = p.Address is null ? null : Trunc(p.Address, 300);
-        item["iban"] = p.Iban is { } i && Regex.IsMatch(i, "^[A-Z0-9]{5,34}$") ? i : null;
+        var iban = NameNormalizer.Iban(p.Iban);
+        item["iban"] = Regex.IsMatch(iban, "^[A-Z0-9]{5,34}$") ? iban : null;
         item["bank_name"] = p.BankName is null ? null : Trunc(p.BankName, 200);
         item["bank_code"] = p.BankCode is null ? null : Trunc(p.BankCode, 20);
         var errors = CatalogRegistry.Validate(def, item);
@@ -136,7 +176,31 @@ internal sealed class PdfDocumentBuilder
         await Audit.WriteAsync(_c, _tx, _session.User!.Id, _co.Id, "create", "counterparty", item.Base.Id.ToString(), null,
             new { item.Base.Code, item.Base.Name, item.Values, source = "pdf_import" }, _session.ClientInfo);
         Created.Add($"Partener: {name} (IDNO {p.FiscalCode}, cod {item.Base.Code})");
+        all.Add(new PartyRecord(item.Base.Id, item.Base.Code, item.Base.Name, name, p.FiscalCode, item["vat_code"] as string,
+            item["iban"] is string ib ? [ib] : []));
         return item.Base.Id;
+    }
+
+    /// <summary>
+    /// IBAN-ul din document se păstrează la partener fără a suprascrie contul principal: dacă partenerul nu are IBAN devine principal,
+    /// altfel se adaugă în ref.counterparty_iban (cu sursa), auditat.
+    /// </summary>
+    private async Task RememberIbanAsync(PartyRecord partner, PartyInfo p)
+    {
+        var iban = NameNormalizer.Iban(p.Iban);
+        if (!Regex.IsMatch(iban, "^[A-Z0-9]{5,34}$") || partner.Ibans.Any(i => NameNormalizer.Iban(i) == iban)) return;
+        if (partner.Ibans.Count == 0)
+            await _c.ExecuteAsync("update ref.counterparty set iban=@iban, bank_code=coalesce(bank_code, @bc), bank_name=coalesce(bank_name, @bn) where id=@id and iban is null",
+                new { id = partner.Id, iban, bc = p.BankCode, bn = p.BankName }, _tx);
+        else
+            await _c.ExecuteAsync("""
+                insert into ref.counterparty_iban (id, company_id, counterparty_id, iban, bank_code, bank_name, source, created_by)
+                values (@id, @co, @cp, @iban, @bc, @bn, @src, @uid) on conflict (counterparty_id, iban) do nothing
+                """, new { id = Ids.New(), co = _co.Id, cp = partner.Id, iban, bc = p.BankCode, bn = p.BankName, src = Trunc($"import PDF: {_fileName}", 200), uid = _session.User!.Id }, _tx);
+        await Audit.WriteAsync(_c, _tx, _session.User!.Id, _co.Id, "add_iban", "counterparty", partner.Id.ToString(), null,
+            new { iban, main = partner.Ibans.Count == 0, source = "pdf_import" }, _session.ClientInfo);
+        Notes.Add($"IBAN-ul {iban} a fost adăugat la partenerul {partner.Name}" + (partner.Ibans.Count == 0 ? " (cont principal)." : " (cont suplimentar; contul principal rămâne neschimbat)."));
+        ((List<string>)partner.Ibans).Add(iban);
     }
 
     private static string Trunc(string s, int n) => s.Length <= n ? s : s[..n];
@@ -157,16 +221,45 @@ internal sealed class PdfDocumentBuilder
         public string ItemKind { get; set; } = "";
     }
 
+    private readonly Dictionary<string, List<ItemRecord>> _items = [];
+
+    private async Task<List<ItemRecord>> ItemsAsync(string catalog)
+    {
+        if (_items.TryGetValue(catalog, out var list)) return list;
+        var rows = await _c.QueryAsync<(Guid Id, string Code, string Name, string? Article, string? Barcode, string? Unit, string ItemKind)>("""
+            select a.id, a.code, a.name, i.article, i.barcode, i.unit, coalesce(i.item_kind, 'goods') as item_kind
+              from ref.analytic a left join ref.item i on i.id = a.id
+             where a.company_id=@co and a.kind_code=@kind and not a.is_marked_deleted
+            """, new { co = _co.Id, kind = catalog }, _tx);
+        return _items[catalog] = rows.Select(r => new ItemRecord(r.Id, r.Code, r.Name, r.Article, r.Barcode, r.Unit, r.ItemKind)).ToList();
+    }
+
+    /// <summary>
+    /// Articolul din nomenclator, fără duplicate (D-091): codul furnizorului / codul de bare, apoi denumirea normalizată (ItemMatcher).
+    /// Denumirile doar asemănătoare se propun, nu se unesc; se creează un articol nou doar când nu există nimic asemănător.
+    /// Prețul din factură rămâne prețul documentului: prețul de bază din nomenclator nu se modifică.
+    /// </summary>
     private async Task<(Guid? Id, string Kind)> ItemAsync(ExtractedLine l, string catalog, string itemKind)
     {
-        var name = Regex.Replace(l.Name, @"\s+", " ").Trim();
+        var name = Regex.Replace(ItemMatcher.StripCode(l.Name, l.Code), @"\s+", " ").Trim();
         if (name.Length == 0) name = l.Code ?? "Articol";
-        var found = await _c.QueryFirstOrDefaultAsync<ItemRow>("""
-            select a.id, coalesce(i.item_kind, 'goods') as item_kind from ref.analytic a left join ref.item i on i.id = a.id
-             where a.company_id=@co and a.kind_code=@kind and not a.is_marked_deleted and lower(a.name)=lower(@name)
-             order by a.code limit 1
-            """, new { co = _co.Id, kind = catalog, name = Trunc(name, 150) }, _tx);
-        if (found is not null) return (found.Id, found.ItemKind);
+        var all = await ItemsAsync(catalog);
+        var m = ItemMatcher.Match(new ItemQuery(l.Name, l.Code, l.Unit), all);
+        if (m.Match is { } found)
+        {
+            if (m.Basis == "denumire" && l.Code is { Length: > 0 } code && string.IsNullOrEmpty(found.Article))
+            {
+                // codul furnizorului se reține pentru importurile următoare (articolul nu avea cod)
+                await _c.ExecuteAsync("update ref.item set article=@code where id=@id and article is null", new { id = found.Id, code = Trunc(code.Trim(), 50) }, _tx);
+                all[all.IndexOf(found)] = found with { Article = code.Trim() };
+            }
+            return (found.Id, found.ItemKind);
+        }
+        if (m.Candidates.Count > 0)
+        {
+            Unresolved.Add($"Rândul „{l.Name}”: {m.Note} Alegeți articolul existent sau creați unul nou în documentul pregătit.");
+            return (null, itemKind);
+        }
         if (!_canCreate)
         {
             Unresolved.Add($"Articolul „{name}” nu există în nomenclator, iar utilizatorul nu are dreptul de a-l crea.");
@@ -179,12 +272,14 @@ internal sealed class PdfDocumentBuilder
         item["vat_rate"] = l.VatRate;
         item["price"] = null;
         item["barcode"] = null;
+        item["article"] = l.Code is { Length: > 0 } c ? Trunc(c.Trim(), 50) : null;
         var errors = CatalogRegistry.Validate(def, item);
         if (errors.Count > 0) { Unresolved.Add($"Articolul „{name}”: " + string.Join(" ", errors)); return (null, itemKind); }
         await CatalogService.SaveCoreAsync(_c, _tx, _co.Id, def, item, null);
         await Audit.WriteAsync(_c, _tx, _session.User!.Id, _co.Id, "create", catalog, item.Base.Id.ToString(), null,
             new { item.Base.Code, item.Base.Name, item.Values, source = "pdf_import" }, _session.ClientInfo);
         Created.Add($"{(itemKind == "service" ? "Serviciu" : itemKind == "material" ? "Material" : "Marfă")}: {name} (cod {item.Base.Code})");
+        all.Add(new ItemRecord(item.Base.Id, item.Base.Code, item.Base.Name, item["article"] as string, null, item["unit"] as string, itemKind));
         return (item.Base.Id, itemKind);
     }
 
@@ -372,6 +467,12 @@ internal sealed class PdfDocumentBuilder
                     case "commission":
                         line.CorrAccountId = AccId(CommissionAccount, "cheltuieli cu comisioanele bancare");
                         break;
+                    case "salary":
+                        // plata salariului: 531.1 „Datorii salariale”; angajații se asociază doar când extrasul îi identifică sigur (IDNP)
+                        line.CorrAccountId = AccId("531.1", "datorii salariale");
+                        if (IsPerson(t.CounterpartyFiscalCode) && await EmployeeByIdnpAsync(t.CounterpartyFiscalCode!) is { } emp) line.Subconto[0] = emp;
+                        else Notes.Add($"{p}: plată salarială ({t.CategoryReason}); angajatul nu este identificat sigur din extras — se alege în document sau se lasă pe total.");
+                        break;
                     case "treasury":
                         var code = TreasuryAccount(t.Purpose ?? "");
                         if (code is null) Unresolved.Add($"{p}: plată la buget — alegeți contul (533.x / 534.x) după destinația plății.");
@@ -406,6 +507,16 @@ internal sealed class PdfDocumentBuilder
         if (result.Count == 0 && r.Transactions.Count > 0) Unresolved.Add("Toate tranzacțiile din extras sunt deja înregistrate: nu există nimic de creat.");
         if (r.Transactions.Count == 0) Unresolved.Add("Extrasul nu are tranzacții.");
         return result;
+    }
+
+    /// <summary>Angajatul cu IDNP-ul dat (identificare sigură); null dacă nu există sau dacă IDNP-ul apare la mai mulți angajați.</summary>
+    private async Task<Guid?> EmployeeByIdnpAsync(string idnp)
+    {
+        var ids = (await _c.QueryAsync<Guid>("""
+            select a.id from ref.analytic a join ref.employee e on e.id = a.id
+             where a.company_id=@co and a.kind_code='employee' and not a.is_marked_deleted and e.idnp=@idnp
+            """, new { co = _co.Id, idnp }, _tx)).ToList();
+        return ids.Count == 1 ? ids[0] : null;
     }
 
     private async Task<PaymentOrder> PaymentOrderAsync(RecognitionResult r, string fileName)

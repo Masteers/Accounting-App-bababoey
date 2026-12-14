@@ -313,6 +313,10 @@ internal static class PdfImportVerifier
         if (persons > 0) add(Partner, CheckSeverity.Warning, $"{persons} tranzacții cu persoane fizice (IDNP): alegeți contul corespondent (salarii, decontări cu personalul etc.).", null);
         var comm = r.Transactions.Where(t => t.Category == "commission").ToList();
         if (comm.Count > 0) add(Partner, CheckSeverity.Info, $"{comm.Count} comisioane bancare ({Money(comm.Sum(t => t.Amount))}): cont propus 714.7 „Alte cheltuieli operaționale” — verificați politica contabilă.", null);
+        var sal = r.Transactions.Where(t => t.Category == "salary").ToList();
+        if (sal.Count > 0) add(Partner, CheckSeverity.Info, $"{sal.Count} plăți salariale ({Money(sal.Sum(t => t.Amount))}): cont propus 531.1 „Datorii salariale”, separat de comisioane; angajatul se asociază doar după IDNP.", null);
+        foreach (var t in r.Transactions.Where(t => t.Category is "commission" or "salary" && t.CategoryReason is not null && t.CategoryReason.Contains("verificați")))
+            add(Partner, CheckSeverity.Warning, $"{t.Date:dd.MM.yyyy} {Money(t.Amount)}: {t.CategoryReason}.", null);
         var treas = r.Transactions.Where(t => t.Category == "treasury").ToList();
         if (treas.Count > 0) add(Partner, CheckSeverity.Info, $"{treas.Count} plăți la buget ({Money(treas.Sum(t => t.Amount))}): contul se propune după destinația plății (533.x / 534.x).", null);
     }

@@ -29,3 +29,4 @@ Fiecare script rulează într-o tranzacție proprie; id-ul și suma de control S
 | `0020_pdf_import.sql` | Импорт из PDF: schema `imp` — `imp.pdf_import` (PDF-ul original, starea, tipul, câmpurile recunoscute și verificările în jsonb) și `imp.pdf_import_document` (legătura cu documentele contabile create) |
 | `0021_pdf_import_category.sql` | Импорт документов: categoria aleasă la încărcare (`imp.pdf_import.category`: bank / purchase / sales) |
 | `0022_document_copy.sql` | Copierea documentelor (F9): `doc.document.copied_from_id` — trimiterea la original (trasabilitate), verificată să fie din aceeași firmă |
+| `0023_entity_matching.sql` | Identificarea fără duplicate (D-091): `ref.counterparty_iban` (mai multe IBAN-uri per partener, cu sursa), `ref.item.article` (codul articolului la furnizor) |

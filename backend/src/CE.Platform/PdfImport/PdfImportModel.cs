@@ -189,8 +189,10 @@ public sealed class BankTransaction
     public string? CounterpartyIban { get; set; }
     public string? CounterpartyBankCode { get; set; }
     public string? Purpose { get; set; }
-    /// <summary>commission (comision bancar), treasury (plată la buget), partner, other.</summary>
+    /// <summary>commission (comision bancar), salary (plată salarială), treasury (plată la buget), partner, other (D-092).</summary>
     public string Category { get; set; } = "partner";
+    /// <summary>De ce s-a ales categoria (termenul din dicționar găsit în destinație, beneficiarul) — se arată la verificare.</summary>
+    public string? CategoryReason { get; set; }
     public double Confidence { get; set; }
     public PdfBox? Box { get; set; }
     public string? Note { get; set; }

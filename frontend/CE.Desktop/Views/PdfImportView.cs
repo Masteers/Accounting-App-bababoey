@@ -289,7 +289,7 @@ public sealed class PdfImportView : ListViewBase<PdfImportView.ImportRow>
                 l.VatRate is { } v ? $"{v:0.##}" : "-", Fmt.Money(l.VatAmount), Fmt.MoneyZero(l.Total), Pct(l.Confidence), l.Note ?? "", l.Box)).ToList();
             _tx.ItemsSource = r.Transactions.Select(t => new TxRow(t.No, Fmt.Date(t.Date), t.DocNumber ?? "", t.Direction > 0 ? Fmt.MoneyZero(t.Amount) : "",
                 t.Direction < 0 ? Fmt.MoneyZero(t.Amount) : "", t.CounterpartyName ?? "", t.CounterpartyFiscalCode ?? "", t.CounterpartyIban ?? "",
-                t.Category switch { "commission" => "comision", "treasury" => "buget", "partner" => "partener", _ => "altele" }, t.Purpose ?? "", Pct(t.Confidence), t.Note ?? "", t.Box)).ToList();
+                t.Category switch { "commission" => "comision", "salary" => "salariu", "treasury" => "buget", "partner" => "partener", _ => "altele" }, t.Purpose ?? "", Pct(t.Confidence), t.Note ?? "", t.Box)).ToList();
         }
         _checks.ItemsSource = d.Checks.Select(c => new CheckRow(c.Severity switch
         {

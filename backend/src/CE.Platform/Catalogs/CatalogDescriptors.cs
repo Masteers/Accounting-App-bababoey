@@ -166,6 +166,7 @@ public static class CatalogRegistry
         new("vat_rate", "Cota TVA, %", FieldType.Decimal) { Scale = 4, InList = true },
         new("price", "Prețul", FieldType.Decimal) { Scale = 6, InList = true },
         new("barcode", "Cod de bare", FieldType.Text) { Unique = true, MaxLength = 50 },
+        new("article", "Codul articolului la furnizor", FieldType.Text) { MaxLength = 50 },
     ];
 
     public static CatalogDef Get(string kind) =>
