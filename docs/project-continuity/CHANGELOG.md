@@ -3,6 +3,20 @@
 Modificările de la reluarea pe noul mediu (14.12.2026) sunt descrise complet. Istoricul anterior este doar cel verificabil
 în git (`../Contabilitate_Enterprise/.git` și GitHub) și în `docs/PROGRESS.md` / `docs/DECISIONS.md` — nimic nu este reconstituit din memorie.
 
+## 2026-12-24 — Importul celor 19 firme din 1C 2019 (D-094)
+
+**Baza principală** (`ce-postgres`): backup înainte (`../backups/contabilitate_inainte_import_1c2019_20261224_0104.dump`, verificat cu `pg_restore --list`); migrările 0020–0023 aplicate la prima pornire (doar adăugări); 18 firme importate prin `--import-1c` (Alexcon era deja importată, identică cu sursa: nereimportată); rechizitele goale ale Alexcon și 15 IBAN-uri ale conturilor firmelor completate din datele 1C, cu audit; `ANALYZE` după importul masiv. Total: 19 firme, 60 470 documente, 225 342 înregistrări — reconciliere OK la toate.
+
+| Fișier | Motiv | Rezultat |
+|---|---|---|
+| `backend/src/CE.Infrastructure/Import/OneC77Importer.cs` | rechizitele complete ale firmei; IBAN-ul din denumirea „Банки”; elementele marcate pentru ștergere în 1C refuzau 38 de documente (Academia Piticilor); forma juridică din denumire; avertismente pentru contradicții | 19/19 importuri fără documente eșuate |
+| `backend/tests/CE.Tests/Companies1C2019Tests.cs` (nou) | importul de probă al fiecărei baze alese + VEN12 | 19/19 |
+| `backend/tests/CE.Tests/MultiUserCompaniesTests.cs` (nou) | trei utilizatori simultan, izolare, conflict, persistență | trece |
+| `backend/tests/CE.Tests/MainDatabaseVerificationTests.cs`, `frontend/CE.Desktop.Tests/MainDatabaseUiTests.cs` (noi) | verificarea bazei principale, doar citire (`CE_MAIN_DB`) | trec pe baza principală |
+| `docs/1C_2019_COMPANIES_IMPORT.md` (nou), `docs/DECISIONS.md` (D-094) | documentația importului (fără date confidențiale: depozitul este public) | — |
+
+Raportul de verificare manuală și rapoartele pe firme: `research/companies/import_1c2019/` (local, ignorat de git).
+
 ## 2026-12-14 — Reluarea pe noul mediu; identificarea fără duplicate; comisioane vs salarii
 
 **Analiză (fără modificări):** folderul = GitHub `a6cad0a`; compilare și teste pe Debian 13 / .NET 10.0.404; baza de dezvoltare `ce-postgres` (0001–0019, Alexcon) neatinsă; sursele `contabilitate 2012/` doar citite (inclusiv `1C 2019/Gristefauto SRL`). Documentația de continuitate: acest folder.

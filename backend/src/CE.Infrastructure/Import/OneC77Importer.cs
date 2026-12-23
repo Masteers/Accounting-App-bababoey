@@ -28,7 +28,27 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
     {
         ["name"] = (1869, 12), ["fiscal_code"] = (2665, 13), ["vat_code"] = (3790, 14), ["legal_address"] = (1871, 15),
         ["idno"] = (6260, -1), ["vat_payer"] = (6449, -1),
+        // rechizitele complete ale firmei (doar configurația nouă; D-094)
+        ["postal_address"] = (1998, -1), ["phone"] = (1872, -1), ["registration_date"] = (2664, -1), ["city"] = (6379, -1), ["country"] = (4782, -1),
+        ["cuatm"] = (6055, -1), ["caem"] = (2003, -1), ["cnas"] = (2023, -1), ["legal_form_text"] = (11507, -1),
+        ["director_ref"] = (1866, -1), ["director_position"] = (3410, -1), ["chief_accountant"] = (1867, -1), ["cashier"] = (1868, -1),
+        ["main_bank_ref"] = (646, -1), ["bank_account_text"] = (5959, -1), ["bank_code_text"] = (5958, -1),
     };
+
+    /// <summary>Forma juridică din denumire (sufixul / prefixul real), apoi din constanta 1C „ОрганизационоПравоваяФорма”.</summary>
+    private static (string? Form, string? Conflict) LegalFormOf(string name, string? constant)
+    {
+        var n = CE.Platform.Matching.NameNormalizer.Basic(name);
+        var t = " " + n + " ";
+        string? fromName = t.Contains(" SRL ") ? "SRL" : t.Contains(" SA ") ? "SA" : t.EndsWith(" AO ") || t.StartsWith(" AO ") ? "AO"
+            : t.EndsWith(" II ") ? "II" : t.Contains(" GT ") ? "GȚ" : t.Contains(" IS ") ? "ÎS" : null;
+        var c = CE.Platform.Matching.NameNormalizer.Basic(constant);
+        string? fromConst = c.Contains("RASPUNDERE LIMITATA") ? "SRL" : c.Contains("ACTIUNI") ? "SA" : c.Contains("INTREPRINDERE INDIVIDUALA") || c.Contains("INTREPRINDEREA INDIVIDUALA") ? "II"
+            : c.Contains("OBSTEASCA") ? "AO" : null;
+        if (fromName is not null && fromConst is not null && fromName != fromConst)
+            return (fromName, $"Forma juridică din denumire ({fromName}) diferă de constanta 1C „{constant}” ({fromConst}); s-a păstrat cea din denumire.");
+        return (fromName ?? fromConst, null);
+    }
 
     /// <summary>ID-urile tipurilor de subconto din configurația 2022 (metadate decodate) — confirmare pentru generația nouă.</summary>
     private static readonly Dictionary<long, string> KnownKinds = new()
@@ -166,6 +186,8 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
         public readonly List<string> Warnings = [];
         public readonly HashSet<string> WarnedOnce = [];
         public int AnalyticCount;
+        /// <summary>Elementele marcate pentru ștergere în 1C: se marchează după scrierea documentelor.</summary>
+        public readonly List<Guid> MarkedIn1C = [];
         public bool SourceChart;   // generațiile vechi: planul de conturi se construiește din 1SACCS
         public Dictionary<string, (string? NameRu, string?[] Subconto)> Template = [];
 
@@ -215,22 +237,40 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
             if (fiscal.Length > 0 && await c.ExecuteScalarAsync<bool>(
                     "select exists(select 1 from core.company where fiscal_code=@fiscal and not is_marked_deleted)", new { fiscal }, tx))
                 throw new DomainException($"Există deja o firmă activă cu codul fiscal {fiscal}. Pentru reimport, marcați-o mai întâi pentru ștergere.");
+            string? K(string key) => src.Constants.GetValueOrDefault(key) is { Length: > 0 } v ? v.Trim() : null;
             var company = new Company
             {
                 Name = name, FullName = name, FiscalCode = fiscal.Length > 0 ? fiscal : null,
                 VatCode = Digits(src.Constants.GetValueOrDefault("vat_code"), 13), LegalAddress = src.Constants.GetValueOrDefault("legal_address"),
+                PostalAddress = K("postal_address"), Phone = K("phone"), Locality = K("city"), Caem = K("caem"), CnasCode = K("cnas"),
+                Cuatm = K("cuatm") is { Length: 4 } cu && cu.All(char.IsAsciiDigit) ? cu : null,
+                RegistrationDate = DbfReader.Date(K("registration_date") ?? "") is { } rd && rd <= DateOnly.FromDateTime(DateTime.Today) ? rd : null,
             };
+            if (K("country") is { } country && !CE.Platform.Matching.NameNormalizer.Basic(country).StartsWith("MOLDOVA"))
+                st.Warn($"Constanta „țara” din 1C este „{country}”; firma a rămas cu țara MD — verificați.");
+            if (K("cuatm") is { } badCuatm && company.Cuatm is null) st.Warn($"Codul CUATM din 1C „{badCuatm}” nu are 4 cifre și a fost omis.");
             company.IsVatPayer = company.VatCode is not null;
-            // forma juridică se deduce din denumire doar dacă baza 1C are un IDNO complet (bazele vechi pot avea codul fiscal de 7 cifre)
-            if (name.Contains("SRL", StringComparison.OrdinalIgnoreCase) && (company.FiscalCode is null || FiscalCodes.IsThirteenDigits(company.FiscalCode)))
-                company.LegalForm = "SRL";
+            if (K("vat_payer") == "1" && company.VatCode is null)
+                st.Warn("1C indică firma ca plătitor de TVA, dar codul TVA lipsește: firma s-a creat ca neplătitor — completați codul TVA în fișa firmei.");
+            if (K("vat_payer") == "0" && company.VatCode is not null)
+                st.Warn($"1C indică firma ca neplătitor de TVA, dar are codul TVA {company.VatCode}: firma s-a creat ca plătitor — verificați.");
+            // forma juridică doar dacă baza 1C are un IDNO complet (bazele vechi pot avea codul fiscal de 7 cifre)
+            var (form, formConflict) = LegalFormOf(name, K("legal_form_text"));
+            if (form is not null && (company.FiscalCode is null || FiscalCodes.IsThirteenDigits(company.FiscalCode))) company.LegalForm = form;
+            if (formConflict is not null) st.Warn(formConflict);
+            if (company.FiscalCode is { Length: 13 } fc13 && fc13[0] is '0' or '2' && FiscalCodes.RequiresIdno(company.LegalForm))
+                st.Warn($"Codul fiscal {fc13} începe cu {fc13[0]} (formă de IDNP al unei persoane fizice), dar firma este {company.LegalForm}: verificați IDNO-ul în certificatul de înregistrare.");
+            if (FiscalCodes.CheckDigitWarning(company.FiscalCode) is { } cdw) st.Warn(cdw);
             company.EnsureValid();
             st.CompanyId = company.Id = Ids.New();
             await c.ExecuteAsync("""
-                insert into core.company (id, name, full_name, legal_form, fiscal_code, vat_code, is_vat_payer, legal_address, created_by, external_ref)
-                values (@Id, @Name, @FullName, @LegalForm, @FiscalCode, @VatCode, @IsVatPayer, @LegalAddress, @uid, @ext)
+                insert into core.company (id, name, full_name, legal_form, fiscal_code, vat_code, is_vat_payer, legal_address, created_by, external_ref,
+                       postal_address, phone, locality, cuatm, caem, cnas_code, registration_date)
+                values (@Id, @Name, @FullName, @LegalForm, @FiscalCode, @VatCode, @IsVatPayer, @LegalAddress, @uid, @ext,
+                       @PostalAddress, @Phone, @Locality, @Cuatm, @Caem, @CnasCode, @RegistrationDate)
                 """, new { company.Id, company.Name, company.FullName, company.LegalForm, company.FiscalCode, company.VatCode,
-                           company.IsVatPayer, company.LegalAddress, uid = user.Id, ext = "1C77:" + Path.GetFullPath(folder) }, tx);
+                           company.IsVatPayer, company.LegalAddress, uid = user.Id, ext = "1C77:" + Path.GetFullPath(folder),
+                           company.PostalAddress, company.Phone, company.Locality, company.Cuatm, company.Caem, company.CnasCode, company.RegistrationDate }, tx);
             if (!user.IsAdmin)
                 await c.ExecuteAsync("insert into core.user_company values (@u, @c)", new { u = user.Id, c = company.Id }, tx);
             // generația nouă (configurația 2022) are exact planul RM din șablon; cele vechi au alt plan → se preia din sursă
@@ -255,6 +295,7 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
         progress?.Report("Nomenclatoarele…");
         ImportCurrencies(src, st);
         await db.InTransactionAsync(async (c, tx) => await ImportCatalogsAsync(c, tx, src, st), ct);
+        await db.InTransactionAsync(async (c, tx) => await ImportResponsibleAsync(c, tx, src, st, user.Id), ct);
 
         // 3. documentele
         var journal = src.Journal.GroupBy(j => j["IDDOC"]).ToDictionary(g => g.Key, g => g.First());
@@ -292,6 +333,18 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
         }
 
         var (posted, entries, failed) = await PostDocumentsAsync(docs, st, user.Id, progress, ct);
+        if (st.MarkedIn1C.Count > 0)
+            await db.InTransactionAsync(async (c, tx) =>
+            {
+                await c.ExecuteAsync("update ref.analytic set is_marked_deleted=true where id = any(@ids)", new { ids = st.MarkedIn1C.ToArray() }, tx);
+                var used = await c.QueryAsync<(string Name, long Docs)>("""
+                    select a.name, count(distinct e.document_id) from ref.analytic a
+                      join acc.entry e on e.company_id=@co and a.id in (e.dt_sc1, e.dt_sc2, e.dt_sc3, e.ct_sc1, e.ct_sc2, e.ct_sc3)
+                     where a.id = any(@ids) group by a.name order by 2 desc
+                    """, new { co = st.CompanyId, ids = st.MarkedIn1C.ToArray() }, tx);
+                foreach (var (n, d) in used)
+                    st.Warn($"„{n}” este marcat pentru ștergere în 1C, dar este folosit în {d} documente contabilizate: documentele s-au importat, elementul rămâne marcat (nu se poate șterge cât timp e folosit).");
+            }, ct);
 
         // 4. rulajele (reconstruite o singură dată din înregistrări) și reconcilierea
         progress?.Report("Rulajele și reconcilierea…");
@@ -311,6 +364,35 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
                 session.ClientInfo), ct);
         progress?.Report("Gata.");
         return new ImportReport(st.CompanyId, name, st.AccountBy1CId.Count, st.AnalyticCount, posted, entries, failed, st.Warnings, recon, sw.Elapsed);
+    }
+
+    /// <summary>
+    /// Persoanele responsabile (conducător, contabil-șef, casier) ca setări ale firmei, valabile de la data înregistrării;
+    /// contul bancar principal (constanta „ОсновнойБанк”) se raportează — el este deja în nomenclatorul conturilor bancare (D-094).
+    /// </summary>
+    private async Task ImportResponsibleAsync(NpgsqlConnection c, NpgsqlTransaction tx, Source src, State st, Guid userId)
+    {
+        string? K(string key) => src.Constants.GetValueOrDefault(key) is { Length: > 0 } v ? v.Trim() : null;
+        Guid? Ref(string? id, params string[] kinds) => id is null ? null
+            : st.Analytics.Where(kv => kinds.Contains(kv.Key.Kind) && kv.Key.Id.Trim() == id).Select(kv => (Guid?)kv.Value).FirstOrDefault();
+        var from = await c.ExecuteScalarAsync<DateOnly?>("select registration_date from core.company where id=@id", new { id = st.CompanyId }, tx)
+                   ?? new DateOnly(2000, 1, 1);
+        var director = Ref(K("director_ref"), "accountable", "employee") is { } dId
+            ? await c.ExecuteScalarAsync<string?>("select name from ref.analytic where id=@dId", new { dId }, tx) : null;
+        if (K("director_ref") is { } dr && director is null) st.Warn($"Conducătorul firmei (constanta 1C, element „{dr}” din Подотчетники) nu a fost găsit în nomenclatoare.");
+        foreach (var (key, value) in new[] { (CompanySettingKeys.Director, director), (CompanySettingKeys.ChiefAccountant, K("chief_accountant")), (CompanySettingKeys.Cashier, K("cashier")) })
+            if (value is { Length: > 0 })
+                await c.ExecuteAsync("""
+                    insert into core.company_setting (company_id, key, valid_from, value, changed_by) values (@co, @key, @from, @json::jsonb, @uid)
+                    on conflict (company_id, key, valid_from) do nothing
+                    """, new { co = st.CompanyId, key, from, json = System.Text.Json.JsonSerializer.Serialize(value.Trim()), uid = userId }, tx);
+        if (Ref(K("main_bank_ref"), "bank_account") is { } bankId)
+        {
+            var iban = await c.ExecuteScalarAsync<string?>("select iban from ref.bank_account where id=@bankId", new { bankId }, tx);
+            if (iban is null) st.Warn("Contul bancar principal al firmei (constanta 1C „ОсновнойБанк”) nu are IBAN în 1C.");
+        }
+        else if (K("bank_account_text") is { } acc)
+            st.Warn($"Contul bancar principal din constantele 1C: „{acc}” (fără element în nomenclatorul conturilor) — verificați în Nomenclatoare → Conturi bancare.");
     }
 
     private sealed record PendingDoc(Guid Id, DateOnly Date, string Number, string Comment, string ExternalRef, string SourceType, List<EntryLine> Lines);
@@ -530,9 +612,12 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
                     Base = new AnalyticItem
                     {
                         KindCode = kind, Name = r["DESCR"].Length > 0 ? r["DESCR"] : $"(fără denumire, 1C id {r["ID"]})",
-                        IsMarkedDeleted = r.GetValueOrDefault("ISMARK") == "*",
+                        // marcajul de ștergere se pune după importul documentelor: în 1C un element marcat rămâne folosit
+                        // de documentele deja contabilizate (marcajul nu este ștergere) — D-094
+                        IsMarkedDeleted = false,
                     },
                 };
+                var markedIn1C = r.GetValueOrDefault("ISMARK") == "*";
                 var code = r.GetValueOrDefault("CODE") ?? "";
                 if (code.Length == 0 || !codes.Add(code))
                 {
@@ -560,7 +645,7 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
                         break;
                     case "bank_account":
                         item["bic"] = V("Код1", "SWIFTПол", "КодБанка");
-                        item["iban"] = Iban(V("Код2", "РасчетныйСчет", "ACCПол"), st, item.Base.Name);
+                        item["iban"] = Iban(V("Код2", "РасчетныйСчет", "ACCПол"), st, item.Base.Name) ?? IbanIn(item.Base.Name);
                         item["bank_name"] = item.Base.Name;
                         break;
                     case "item" or "material":
@@ -587,6 +672,7 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
                         break;
                 }
                 await CatalogService.SaveCoreAsync(c, tx, st.CompanyId, def, item, "1C77:" + table + ":" + r["ID"]);
+                if (markedIn1C) st.MarkedIn1C.Add(item.Base.Id);
                 st.Analytics[(kind, table, r["ID"])] = item.Base.Id;
                 st.AnalyticCount++;
             }
@@ -598,6 +684,13 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
         v is null ? null : st.AccountBy1CId.GetValueOrDefault(v)?.Id ?? st.AccountByCode.GetValueOrDefault(NormalizeCode(v))?.Id;
 
     private static string? Null(string? s) => string.IsNullOrWhiteSpace(s) || s == "0" ? null : s.Trim();
+
+    /// <summary>IBAN moldovenesc scris în denumirea elementului (ex. „IBAN MD00XX000000000000000000”), cum îl țin multe baze 1C.</summary>
+    public static string? IbanIn(string? text)
+    {
+        var m = Regex.Match((text ?? "").ToUpperInvariant().Replace(" ", ""), "MD[0-9]{2}[A-Z0-9]{20}");
+        return m.Success ? m.Value : null;
+    }
 
     private static string? Iban(string? s, State st, string owner)
     {

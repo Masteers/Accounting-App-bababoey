@@ -1,4 +1,4 @@
-# PROJECT_STATUS — starea proiectului (14.12.2026)
+# PROJECT_STATUS — starea proiectului (actualizat 24.12.2026)
 
 Proiectul de lucru: `~/Documents/Contabilitate 2026/Accounting-App-bababoey-main` — sistem contabil inspirat din **1C:Предприятие 7.7**
 (configurația moldovenească), reconstruit pe .NET 10 + Avalonia + PostgreSQL. Direcția stabilită anterior se păstrează:
@@ -31,6 +31,12 @@ Rezultatul testelor pe acest calculator (14.12.2026): **118 teste, toate trec** 
 - **Импорт документов (PDF)**: categorii Банк / Поступления / Реализации, păstrarea PDF-ului original în baza de date, recunoaștere (e-Factura, extrase MAIB, ordine de plată), verificări în două niveluri, protecția la duplicate (hash, număr, tranzacții bancare deja înregistrate), documente create ca ciorne.
 - **Nou (14.12.2026)**: identificarea centralizată a firmelor și articolelor fără duplicate, clasificarea comisioanelor bancare separat de salarii, raportul „Duplicate în nomenclatoare” — vezi `CHANGELOG.md`.
 - **Server MCP** doar-citire, **pachet Windows** cu PostgreSQL inclus.
+
+## 2a. Firmele din 1C 2019 (24.12.2026)
+
+Baza principală conține cele 19 firme cerute (60 470 documente, 225 342 înregistrări), toate reconciliate cu 1C — vezi `docs/1C_2019_COMPANIES_IMPORT.md`.
+Rămân de verificat manual: codul fiscal Rec Solutions, codurile TVA lipsă, istoricul vechi Divas / DR Media în alte baze, datele greșite din 1C (2027–2036),
+58 de grupuri de duplicate în nomenclatoare (raportul local `research/companies/import_1c2019/VERIFICARE_MANUALA.md`).
 
 ## 3. Ce este incomplet
 

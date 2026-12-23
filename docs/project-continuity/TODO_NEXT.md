@@ -1,13 +1,21 @@
-# TODO_NEXT — pașii următori (14.12.2026)
+# TODO_NEXT — pașii următori (actualizat 24.12.2026)
 
 Prioritățile sunt propuneri; ordinea finală o decide utilizatorul.
+
+## P0 — după importul 1C 2019 (24.12.2026)
+
+- Verificarea manuală (`research/companies/import_1c2019/VERIFICARE_MANUALA.md`): IDNO Rec Solutions, coduri TVA lipsă (8 firme), forma juridică Captes / Arion, conducătorii negăsiți, IBAN-urile lipsă.
+- Decizia pentru istoricul vechi Divas (2017–2023) și DR Media (2015–2018): rămâne în 1C sau se importă ca firmă-arhivă separată.
+- Unificarea reversibilă a duplicatelor (58 de grupuri) — P2.5.
+- **Render / cloud**: nu există configurare în depozit; dacă se dorește acces de pe mai multe calculatoare, e nevoie de un PostgreSQL găzduit (de ales) — aplicația desktop se conectează direct la el.
+- Depozitul GitHub este **public** și conține deja date reale în `docs/PDF_IMPORT_TEST_REPORT.md` și `docs/screenshots` mai vechi (commit `a6cad0a`): de decis dacă depozitul devine privat.
 
 ## P1 — necesare pentru a continua cerința „Gristefauto + import PDF”
 
 1. **Documentele PDF reale Gristefauto pe acest calculator** (facturi e-Factura, extrase MAIB, ordine de plată, „facturi scan”): fără ele importul PDF nu poate fi testat aici. După copiere: `CE_GRISTEFAUTO_DOCS=<folder> dotnet test … --filter PdfImportTests` și compararea cu `docs/PDF_IMPORT_TEST_REPORT.md`.
 2. **OCR pe Linux** (PDF-uri scanate): decizie — Tesseract (`apt install tesseract-ocr tesseract-ocr-ron tesseract-ocr-rus`, implementare `IOcrEngine`) sau lucrul cu scanările doar pe Windows.
-3. **Git în folderul de lucru**: `git init`, legarea la `origin`, `git reset origin/main` (arbore identic), apoi commit-ul modificărilor din 14.12.2026. De făcut la cererea utilizatorului.
-4. **Configurarea Gristefauto** (`research/companies/gristefauto_company.json`, D-083): fișierul lipsește; firma se poate crea din importul bazei 1C (`contabilitate 2012/1C 2019/Gristefauto SRL`) — în baza de lucru doar cu acordul utilizatorului.
+3. ~~Git în folderul de lucru~~ — făcut 14.12.2026.
+4. ~~Firma Gristefauto în baza de lucru~~ — importată din 1C la 24.12.2026 (D-094); `gristefauto_company.json` nu mai este necesar.
 
 ## P2 — continuarea funcțională (cerința din 14.12.2026)
 

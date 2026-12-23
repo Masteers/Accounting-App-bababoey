@@ -2,6 +2,11 @@
 
 
 
+
+## 2026-12-24 — Cele 19 firme din 1C 2019 importate ✅
+
+- 19 firme în baza principală (60 470 documente, 225 342 înregistrări), reconciliere OK la toate; trei niveluri de verificare; detalii în `docs/1C_2019_COMPANIES_IMPORT.md` (D-094).
+
 ## 2026-12-14 — Reluarea pe noul mediu; identificarea fără duplicate ✅
 
 - Analiza completă și documentația de continuitate: `docs/project-continuity/` (stare, arhitectură, mediu, changelog, pași următori, ghid).
