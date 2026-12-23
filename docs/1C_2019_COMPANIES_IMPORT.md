@@ -114,3 +114,11 @@ Rollback: `pg_restore --clean -d contabilitate <backup>` readuce baza la starea 
 ## 9. Teste
 
 Vezi `docs/TEST_REPORT.md` și `docs/project-continuity/CHANGELOG.md` (rezultatele rulării din 24.12.2026).
+
+## 10. Publicare
+
+- Commit `0d9523e` „Import and integrate all companies from 1C 2019” pe `main`, push reușit la 24.12.2026 (`d555231..0d9523e`), fără force push.
+- Înainte de push: ramura și fișierele verificate; testele (125 + 15) trec; migrații: niciuna nouă în acest commit (0023 era deja publicată);
+  căutare de parole, chei, coduri fiscale și IBAN-uri în modificări — niciuna (un IBAN real dintr-un comentariu a fost înlocuit cu un exemplu fictiv);
+  `config/appsettings.Development.json` (parola bazei) și `research/companies/` (rapoartele cu date reale) sunt ignorate de git.
+- Bazele 1C, baza PostgreSQL și backup-ul nu sunt în depozit.
