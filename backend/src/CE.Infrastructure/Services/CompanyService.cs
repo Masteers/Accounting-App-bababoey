@@ -56,7 +56,8 @@ public sealed class CompanyService(Database db, AppSession session) : ICompanySe
                 if (!await c.ExecuteScalarAsync<bool>("select exists(select 1 from core.currency where code=@FunctionalCurrency)", company, tx))
                     throw new ValidationException([$"Valuta {company.FunctionalCurrency} nu există în nomenclatorul de valute."]);
                 if (company.FiscalCode is not null && await c.ExecuteScalarAsync<string?>(
-                        "select name from core.company where fiscal_code=@FiscalCode and not is_marked_deleted and id <> @Id limit 1", company, tx) is { } other)
+                        "select name from core.company where fiscal_code=@FiscalCode and not is_marked_deleted and archive_of is null and id <> @Id " +
+                        "and not exists(select 1 from core.company a where a.id=@Id and a.archive_of is not null) limit 1", company, tx) is { } other)
                     throw new ValidationException([$"Codul fiscal {company.FiscalCode} aparține deja firmei „{other}”. O firmă nu se poate introduce de două ori."]);
 
                 if (company.IsNew)

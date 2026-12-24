@@ -18,8 +18,10 @@ public sealed record ImportReport(Guid CompanyId, string CompanyName, int Accoun
 /// <summary>
 /// OpeningDate: dacă e dată, înregistrările anterioare acestei date se agregă într-un singur document de solduri inițiale
 /// (Dt cont / Ct 000 și invers, cu analitică, cantitate și valută), iar documentele de la această dată se importă integral.
+/// ArchiveOfFiscalCode: baza este istoricul vechi al firmei active cu acest cod fiscal; se importă ca firmă-arhivă separată,
+/// legată de ea (core.company.archive_of), cu perioadele închise până la ultimul document (D-095).
 /// </summary>
-public sealed record ImportOptions(DateOnly? OpeningDate = null);
+public sealed record ImportOptions(DateOnly? OpeningDate = null, string? ArchiveOfFiscalCode = null);
 
 public interface IImportService
 {

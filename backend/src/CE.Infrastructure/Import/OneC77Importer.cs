@@ -208,8 +208,10 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
         var src = await Task.Run(() => Read(folder, full: true), ct);
         var st = new State();
         var name = src.Constants.GetValueOrDefault("name")?.Trim();
-        if (string.IsNullOrEmpty(name)) throw new DomainException("Denumirea firmei nu a fost găsită în constantele 1C.");
         var fiscal = CompanyFiscal(src);
+        var archive = options.ArchiveOfFiscalCode is { Length: > 0 } ? await ArchiveTargetAsync(src, options.ArchiveOfFiscalCode, fiscal, st, ct) : null;
+        if (archive is not null) (name, fiscal) = (archive.Name, archive.FiscalCode);
+        if (string.IsNullOrEmpty(name)) throw new DomainException("Denumirea firmei nu a fost găsită în constantele 1C.");
 
         // 1. firma, planul de conturi, tipurile de subconto
         progress?.Report("Firma, planul de conturi și analitica…");
@@ -217,7 +219,7 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
         {
             // o firmă creată doar cu rechizitele (fără documente și înregistrări — de ex. din fișa firmei) nu blochează importul:
             // se marchează pentru ștergere și se înlocuiește cu firma importată; rechizitele se pot aplica din nou după import
-            if (fiscal.Length > 0)
+            if (archive is null && fiscal.Length > 0)
             {
                 var empty = await c.QueryAsync<Guid>("""
                     select co.id from core.company co
@@ -234,14 +236,14 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
                     progress?.Report("Firma existentă fără documente, cu același cod fiscal, a fost marcată pentru ștergere și se înlocuiește cu cea din 1C.");
                 }
             }
-            if (fiscal.Length > 0 && await c.ExecuteScalarAsync<bool>(
-                    "select exists(select 1 from core.company where fiscal_code=@fiscal and not is_marked_deleted)", new { fiscal }, tx))
+            if (archive is null && fiscal.Length > 0 && await c.ExecuteScalarAsync<bool>(
+                    "select exists(select 1 from core.company where fiscal_code=@fiscal and not is_marked_deleted and archive_of is null)", new { fiscal }, tx))
                 throw new DomainException($"Există deja o firmă activă cu codul fiscal {fiscal}. Pentru reimport, marcați-o mai întâi pentru ștergere.");
             string? K(string key) => src.Constants.GetValueOrDefault(key) is { Length: > 0 } v ? v.Trim() : null;
             var company = new Company
             {
-                Name = name, FullName = name, FiscalCode = fiscal.Length > 0 ? fiscal : null,
-                VatCode = Digits(src.Constants.GetValueOrDefault("vat_code"), 13), LegalAddress = src.Constants.GetValueOrDefault("legal_address"),
+                Name = archive?.ArchiveName ?? name, FullName = archive?.ArchiveName ?? name, FiscalCode = fiscal.Length > 0 ? fiscal : null,
+                VatCode = Digits(src.Constants.GetValueOrDefault("vat_code"), 13) ?? archive?.VatCode, LegalAddress = src.Constants.GetValueOrDefault("legal_address"),
                 PostalAddress = K("postal_address"), Phone = K("phone"), Locality = K("city"), Caem = K("caem"), CnasCode = K("cnas"),
                 Cuatm = K("cuatm") is { Length: 4 } cu && cu.All(char.IsAsciiDigit) ? cu : null,
                 RegistrationDate = DbfReader.Date(K("registration_date") ?? "") is { } rd && rd <= DateOnly.FromDateTime(DateTime.Today) ? rd : null,
@@ -250,7 +252,7 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
                 st.Warn($"Constanta „țara” din 1C este „{country}”; firma a rămas cu țara MD — verificați.");
             if (K("cuatm") is { } badCuatm && company.Cuatm is null) st.Warn($"Codul CUATM din 1C „{badCuatm}” nu are 4 cifre și a fost omis.");
             company.IsVatPayer = company.VatCode is not null;
-            if (K("vat_payer") == "1" && company.VatCode is null)
+            if (archive is null && K("vat_payer") == "1" && company.VatCode is null)
                 st.Warn("1C indică firma ca plătitor de TVA, dar codul TVA lipsește: firma s-a creat ca neplătitor — completați codul TVA în fișa firmei.");
             if (K("vat_payer") == "0" && company.VatCode is not null)
                 st.Warn($"1C indică firma ca neplătitor de TVA, dar are codul TVA {company.VatCode}: firma s-a creat ca plătitor — verificați.");
@@ -265,10 +267,10 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
             st.CompanyId = company.Id = Ids.New();
             await c.ExecuteAsync("""
                 insert into core.company (id, name, full_name, legal_form, fiscal_code, vat_code, is_vat_payer, legal_address, created_by, external_ref,
-                       postal_address, phone, locality, cuatm, caem, cnas_code, registration_date)
+                       postal_address, phone, locality, cuatm, caem, cnas_code, registration_date, archive_of)
                 values (@Id, @Name, @FullName, @LegalForm, @FiscalCode, @VatCode, @IsVatPayer, @LegalAddress, @uid, @ext,
-                       @PostalAddress, @Phone, @Locality, @Cuatm, @Caem, @CnasCode, @RegistrationDate)
-                """, new { company.Id, company.Name, company.FullName, company.LegalForm, company.FiscalCode, company.VatCode,
+                       @PostalAddress, @Phone, @Locality, @Cuatm, @Caem, @CnasCode, @RegistrationDate, @archiveOf)
+                """, new { archiveOf = archive?.Id, company.Id, company.Name, company.FullName, company.LegalForm, company.FiscalCode, company.VatCode,
                            company.IsVatPayer, company.LegalAddress, uid = user.Id, ext = "1C77:" + Path.GetFullPath(folder),
                            company.PostalAddress, company.Phone, company.Locality, company.Cuatm, company.Caem, company.CnasCode, company.RegistrationDate }, tx);
             if (!user.IsAdmin)
@@ -288,7 +290,7 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
             ResolveKinds(src, st);
             await ImportAccountsAsync(c, tx, src, st);
             await Audit.WriteAsync(c, tx, user.Id, company.Id, "import_1c_company", "company", company.Id.ToString(), null,
-                new { folder, name, fiscal, lineage = src.Lineage }, session.ClientInfo);
+                new { folder, name = company.Name, fiscal, lineage = src.Lineage, archive_of = archive?.Id }, session.ClientInfo);
         }, ct);
 
         // 2. valute și nomenclatoare
@@ -358,13 +360,57 @@ public sealed class OneC77Importer(Database db, AppSession session) : IImportSer
                 """, new { co = st.CompanyId }, tx);
         }, ct);
         var recon = await ReconcileAsync(src, st, options.OpeningDate is not null);
+        if (archive is not null) await CloseArchiveAsync(st, user.Id, progress, ct);
         await db.InTransactionAsync(async (c, tx) =>
             await Audit.WriteAsync(c, tx, user.Id, st.CompanyId, "import_1c", "company", st.CompanyId.ToString(), null,
                 new { folder, posted, entries, failed, warnings = st.Warnings.Count, opening = options.OpeningDate?.ToString("yyyy-MM-dd"), reconciled = recon.All(r => r.Ok) },
                 session.ClientInfo), ct);
         progress?.Report("Gata.");
-        return new ImportReport(st.CompanyId, name, st.AccountBy1CId.Count, st.AnalyticCount, posted, entries, failed, st.Warnings, recon, sw.Elapsed);
+        return new ImportReport(st.CompanyId, archive?.ArchiveName ?? name, st.AccountBy1CId.Count, st.AnalyticCount, posted, entries, failed, st.Warnings, recon, sw.Elapsed);
     }
+
+    private sealed record ArchiveTarget(Guid Id, string Name, string FiscalCode, string? VatCode, string ArchiveName);
+
+    /// <summary>
+    /// Firma activă a cărei arhivă este baza (D-095). Baza veche poate să nu aibă constantele firmei (nume, cod fiscal);
+    /// dacă le are, codul fiscal trebuie să fie același — altfel importul se refuză (nu se leagă două firme diferite).
+    /// </summary>
+    private async Task<ArchiveTarget> ArchiveTargetAsync(Source src, string archiveOf, string sourceFiscal, State st, CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        var t = await c.QuerySingleOrDefaultAsync<(Guid Id, string Name, string FiscalCode, string? VatCode)>(
+            "select id, name, fiscal_code, vat_code from core.company where fiscal_code=@archiveOf and not is_marked_deleted and archive_of is null",
+            new { archiveOf });
+        if (t.Id == Guid.Empty) throw new DomainException($"Nu există o firmă activă cu codul fiscal {archiveOf} căreia să i se atașeze arhiva.");
+        if (sourceFiscal.Length > 0 && sourceFiscal != t.FiscalCode)
+            throw new DomainException($"Baza 1C are codul fiscal {sourceFiscal}, diferit de al firmei {t.Name.Trim()} ({t.FiscalCode}): nu este aceeași firmă.");
+        if (sourceFiscal.Length == 0)
+            st.Warn($"Baza 1C nu are codul fiscal în constante; a fost atașată ca arhivă a firmei {t.Name.Trim()} la cererea utilizatorului — verificați că este aceeași firmă.");
+        var srcName = src.Constants.GetValueOrDefault("name")?.Trim();
+        if (srcName is { Length: > 0 } && !string.Equals(srcName, t.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+            st.Warn($"Denumirea din baza veche este „{srcName}”, firma activă este „{t.Name.Trim()}”.");
+        var years = src.Entries.Select(e => DbfReader.Date(e["DATE"])).OfType<DateOnly>().Select(d => d.Year).ToList();
+        if (years.Count == 0) throw new DomainException("Baza 1C nu are înregistrări contabile: nu este nimic de arhivat.");
+        var (from, to) = (years.Min(), years.Max());
+        return new ArchiveTarget(t.Id, t.Name.Trim(), t.FiscalCode, t.VatCode,
+            $"{t.Name.Trim()} — arhivă 1C {(from == to ? from.ToString() : $"{from}–{to}")}");
+    }
+
+    /// <summary>Firma-arhivă se închide până la luna ultimului document: documentele importate nu se mai pot modifica (redeschiderea rămâne a contabilului-șef).</summary>
+    private async Task CloseArchiveAsync(State st, Guid userId, IProgress<string>? progress, CancellationToken ct) =>
+        await db.InTransactionAsync(async (c, tx) =>
+        {
+            var last = await c.ExecuteScalarAsync<DateOnly?>(
+                "select date_trunc('month', max(doc_date))::date from doc.document where company_id=@co", new { co = st.CompanyId }, tx);
+            if (last is null) return;
+            await c.ExecuteAsync("""
+                insert into core.accounting_period (company_id, period, status, changed_by) values (@co, @last, 'closed', @userId)
+                on conflict (company_id, period) do update set status='closed', changed_at=now(), changed_by=excluded.changed_by
+                """, new { co = st.CompanyId, last, userId }, tx);
+            await Audit.WriteAsync(c, tx, userId, st.CompanyId, "close_period", "accounting_period", last.Value.ToString("yyyy-MM"),
+                null, new { closed_through = last.Value.ToString("yyyy-MM"), reason = "firmă-arhivă (import 1C)" }, session.ClientInfo);
+            progress?.Report($"Firma-arhivă a fost închisă până la {last:MM.yyyy} inclusiv.");
+        }, ct);
 
     /// <summary>
     /// Persoanele responsabile (conducător, contabil-șef, casier) ca setări ale firmei, valabile de la data înregistrării;

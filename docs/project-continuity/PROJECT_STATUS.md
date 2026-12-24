@@ -35,7 +35,8 @@ Rezultatul testelor pe acest calculator (14.12.2026): **118 teste, toate trec** 
 ## 2a. Firmele din 1C 2019 (24.12.2026)
 
 Baza principală conține cele 19 firme cerute (60 470 documente, 225 342 înregistrări), toate reconciliate cu 1C — vezi `docs/1C_2019_COMPANIES_IMPORT.md`.
-Rămân de verificat manual: codul fiscal Rec Solutions, codurile TVA lipsă, istoricul vechi Divas / DR Media în alte baze, datele greșite din 1C (2027–2036),
+Plus 2 firme-arhivă (istoricul vechi Divas 2017–2023 și DR Media Plus 2015–2019, D-095), închise, reconciliate cu 1C.
+Rămân de verificat manual: codul fiscal Rec Solutions, codurile TVA lipsă, continuitatea soldurilor firmelor-arhivă, datele greșite din 1C (2027–2036),
 58 de grupuri de duplicate în nomenclatoare (raportul local `research/companies/import_1c2019/VERIFICARE_MANUALA.md`).
 
 ## 3. Ce este incomplet

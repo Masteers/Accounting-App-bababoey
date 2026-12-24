@@ -12,10 +12,12 @@ public static class Cli
     public static int Import1C(string[] args)
     {
         DateOnly? opening = null;
+        string? archiveOf = null;
         if (args.Length == 6 && args[4] == "--opening" && DateOnly.TryParseExact(args[5], "yyyy-MM-dd", out var od)) opening = od;
-        if (args.Length is not (4 or 6) || args[2] != "--as" || (args.Length == 6 && opening is null))
+        if (args.Length == 6 && args[4] == "--archive-of" && args[5].Length == 13 && args[5].All(char.IsAsciiDigit)) archiveOf = args[5];
+        if (args.Length is not (4 or 6) || args[2] != "--as" || (args.Length == 6 && opening is null && archiveOf is null))
         {
-            Console.Error.WriteLine("Utilizare: ContabilitateEnterprise --import-1c \"<folder 1C 7.7>\" --as <login> [--opening aaaa-ll-zz]");
+            Console.Error.WriteLine("Utilizare: ContabilitateEnterprise --import-1c \"<folder 1C 7.7>\" --as <login> [--opening aaaa-ll-zz | --archive-of <cod fiscal firmă activă>]");
             return 2;
         }
         var (cs, source) = AppConfig.Load();
@@ -34,7 +36,7 @@ public static class Cli
                 var p = await s.Import.PreviewAsync(args[1]);
                 Console.WriteLine($"Sursa: {p.CompanyName} (cod fiscal {p.FiscalCode}), {p.DocumentsWithEntries} documente, {p.Entries} înregistrări, {p.From:dd.MM.yyyy} – {p.To:dd.MM.yyyy}");
                 Console.WriteLine($"Destinația: {source}");
-                var r = await s.Import.ImportAsync(args[1], new CE.Application.ImportOptions(opening), new Progress<string>(Console.WriteLine));
+                var r = await s.Import.ImportAsync(args[1], new CE.Application.ImportOptions(opening, archiveOf), new Progress<string>(Console.WriteLine));
                 foreach (var w in r.Warnings) Console.WriteLine("  avertisment: " + w);
                 foreach (var d in r.Reconciliation.Where(x => !x.Ok))
                     Console.WriteLine($"  DIFERENȚĂ {d.Account}: 1C {d.SourceDt}/{d.SourceCt}, import {d.TargetDt}/{d.TargetCt}");

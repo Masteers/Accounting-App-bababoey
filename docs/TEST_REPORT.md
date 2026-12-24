@@ -4,7 +4,7 @@ Rulare: `dotnet test ContabilitateEnterprise.sln` — PostgreSQL 17 real, pornit
 
 | Proiect | Teste | Rezultat | Durata |
 |---|---:|---|---|
-| `backend/tests/CE.Tests` (integrare) | 125 | **toate trec** (24.12.2026, Linux) | ~9 min (include importul celei mai mari baze 1C: 168 370 înregistrări) |
+| `backend/tests/CE.Tests` (integrare) | 127 | **toate trec** (24.12.2026, Linux) | ~6–9 min (include importul celei mai mari baze 1C: 168 370 înregistrări) |
 | `frontend/CE.Desktop.Tests` (interfață, headless + capturi) | 15 | **toate trec** (24.12.2026, Linux) | ~1,5 min |
 
 ## Scenariul contabil complet (`ScenarioTests`, nou)
@@ -49,6 +49,7 @@ Scenariul 14 (generarea și tipărirea facturilor) este acoperit de testele de i
 | `LocalDatabaseTests.Bundled_server_is_created_migrated_stopped_and_restarted` | baza locală inclusă (D-082) cu binarele PostgreSQL 17 ale sistemului: initdb, port ≥ 55432, doar localhost, parolă de 36 de caractere, fișierul parolei șters, migrările, a doua configurare peste aceleași date reface accesul (parolă nouă, același port, pg_hba restaurat, parola veche refuzată), oprire → conexiunea eșuează, repornire → schemele core/doc/tax există, parola greșită refuzată | ✔ |
 | `EntityMatchingTests` (19) | normalizarea denumirilor (S.R.L., diacritice, forme juridice); identificarea firmelor (IDNO, TVA, IBAN, denumire, conflicte, același nume cu alt IDNO, duplicate IDNO); articole (cod furnizor, denumire, asemănătoare doar propuse); 15 operațiuni bancare (comisioane, salarii, buget, parteneri); **Gristefauto SRL real**: import 1C, audit duplicate, partener/IBAN/articol refolosite, extras salariu vs comisioane | ✔ |
 | `Companies1C2019Tests` (19) | fiecare dintre cele 19 firme cerute: importul bazei alese într-o bază nouă, 0 documente eșuate, reconcilierea rulajelor cu 1C, numărul documentelor și înregistrărilor, IDNO, auditul duplicatelor, VEN12 generat din înregistrările importate | ✔ |
+| `ArchiveCompaniesTests` (2) | istoricul vechi Divas și DR Media importat ca firmă-arhivă: legat de firma activă, 0 documente eșuate, reconciliere OK, perioade închise (documentele nu se pot modifica), fără legături cu analitica altei firme; refuzul importului fără opțiunea de arhivă și al unei baze cu alt cod fiscal; continuitatea soldurilor afișată (D-095) | ✔ |
 | `MultiUserCompaniesTests` | trei utilizatori simultan pe două firme reale: salvări paralele cu numere distincte, izolarea firmelor, vizualizatorul nu salvează, conflict de versiune refuzat, datele citite după închiderea conexiunilor | ✔ |
 | `MainDatabaseVerificationTests`, `MainDatabaseUiTests` | doar cu `CE_MAIN_DB` (altfel se opresc singure): pe baza principală, pentru fiecare firmă — jurnalul general = documentele din bază, balanța Dt = Ct, nicio legătură între firme; în fereastra principală lista celor 19 firme și jurnalul fiecărei firme. Rulate la 24.12.2026: trec | ✔ |
 

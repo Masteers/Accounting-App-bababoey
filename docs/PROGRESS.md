@@ -3,6 +3,10 @@
 
 
 
+## 2026-12-24 — Firme-arhivă Divas și DR Media ✅
+
+- Istoricul vechi importat ca firme separate, legate de firma activă și închise (D-095): Divas 2017–2023 (2 017 documente), DR Media Plus 2015–2019 (1 026 documente); reconciliere OK. Detalii: `docs/1C_2019_COMPANIES_IMPORT.md` §11.
+
 ## 2026-12-24 — Cele 19 firme din 1C 2019 importate ✅
 
 - 19 firme în baza principală (60 470 documente, 225 342 înregistrări), reconciliere OK la toate; trei niveluri de verificare; detalii în `docs/1C_2019_COMPANIES_IMPORT.md` (D-094).

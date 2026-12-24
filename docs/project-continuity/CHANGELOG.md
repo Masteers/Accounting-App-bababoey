@@ -3,6 +3,17 @@
 Modificările de la reluarea pe noul mediu (14.12.2026) sunt descrise complet. Istoricul anterior este doar cel verificabil
 în git (`../Contabilitate_Enterprise/.git` și GitHub) și în `docs/PROGRESS.md` / `docs/DECISIONS.md` — nimic nu este reconstituit din memorie.
 
+## 2026-12-24 — Firme-arhivă Divas și DR Media (D-095)
+
+La decizia contabilului, istoricul vechi s-a importat ca firme-arhivă separate: „Divas SRL — arhivă 1C 2017–2023” (2 017 documente) și „DR Media Plus SRL — arhivă 1C 2015–2019” (1 026 documente), ambele cu 0 documente eșuate, reconciliere OK și perioadele închise până la ultimul document. Backup înainte: `../backups/contabilitate_inainte_arhive_divas_drmedia_20261224_0739.dump` (verificat cu `pg_restore --list`).
+
+| Fișier | Motiv | Rezultat |
+|---|---|---|
+| `migrations/0024_company_archive.sql` (nou) | coloana `core.company.archive_of`; indexul unic al codului fiscal exclude arhivele (doar adăugări) | aplicată pe baza principală |
+| `OneC77Importer.cs`, `ImportContracts.cs`, `Cli.cs` | `ImportOptions.ArchiveOfFiscalCode` / `--archive-of`: verificarea codului fiscal, denumirea arhivei, închiderea perioadelor | ambele arhive importate |
+| `CompanyService.cs` | verificarea codului fiscal duplicat ignoră firmele-arhivă | — |
+| `backend/tests/CE.Tests/ArchiveCompaniesTests.cs` (nou) | importul ca arhivă, refuzul fără opțiune și al unei baze străine, perioade închise, izolare, continuitatea soldurilor | 2/2 |
+
 ## 2026-12-24 — Importul celor 19 firme din 1C 2019 (D-094)
 
 **Baza principală** (`ce-postgres`): backup înainte (`../backups/contabilitate_inainte_import_1c2019_20261224_0104.dump`, verificat cu `pg_restore --list`); migrările 0020–0023 aplicate la prima pornire (doar adăugări); 18 firme importate prin `--import-1c` (Alexcon era deja importată, identică cu sursa: nereimportată); rechizitele goale ale Alexcon și 15 IBAN-uri ale conturilor firmelor completate din datele 1C, cu audit; `ANALYZE` după importul masiv. Total: 19 firme, 60 470 documente, 225 342 înregistrări — reconciliere OK la toate.

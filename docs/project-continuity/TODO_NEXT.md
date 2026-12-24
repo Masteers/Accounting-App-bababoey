@@ -5,7 +5,7 @@ Prioritățile sunt propuneri; ordinea finală o decide utilizatorul.
 ## P0 — după importul 1C 2019 (24.12.2026)
 
 - Verificarea manuală (`research/companies/import_1c2019/VERIFICARE_MANUALA.md`): IDNO Rec Solutions, coduri TVA lipsă (8 firme), forma juridică Captes / Arion, conducătorii negăsiți, IBAN-urile lipsă.
-- Decizia pentru istoricul vechi Divas (2017–2023) și DR Media (2015–2018): rămâne în 1C sau se importă ca firmă-arhivă separată.
+- ~~Decizia pentru istoricul vechi Divas și DR Media~~ — importat ca firme-arhivă separate (D-095, 24.12.2026); de verificat diferențele de continuitate a soldurilor din raportul local.
 - Unificarea reversibilă a duplicatelor (58 de grupuri) — P2.5.
 - **Render / cloud**: nu există configurare în depozit; dacă se dorește acces de pe mai multe calculatoare, e nevoie de un PostgreSQL găzduit (de ales) — aplicația desktop se conectează direct la el.
 - Depozitul GitHub este **public** și conține deja date reale în `docs/PDF_IMPORT_TEST_REPORT.md` și `docs/screenshots` mai vechi (commit `a6cad0a`): de decis dacă depozitul devine privat.

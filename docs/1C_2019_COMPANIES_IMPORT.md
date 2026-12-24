@@ -18,14 +18,14 @@ din arhivă. Pentru fiecare: **0 documente eșuate** și **reconcilierea rulajel
 | 4 | Magic Moments | `1C 2019/Magic Moments` | 2024 – 2026 | 736 | 1 199 | 41 | 11 | 2 | importată |
 | 5 | Recmedia | `1C 2019/Recmedia Communications` | 2021 – 2026 | 963 | 1 799 | 53 | 7 | 2 | importată |
 | 6 | Recsolutions | `1C 2019/recsolutions SRL` | 2026 | 10 | 11 | 4 | 2 | 2 | importată; codul fiscal de verificat |
-| 7 | DrMedia | `1C 2019/DR Media Plus` | 2018 – 2026 | 1 798 | 4 970 | 119 | 61 | 2 | importată; istoricul 2015–2018 în altă bază |
+| 7 | DrMedia | `1C 2019/DR Media Plus` | 2018 – 2026 | 1 798 | 4 970 | 119 | 61 | 2 | importată; istoricul 2015–2019 importat ca firmă-arhivă (§11) |
 | 8 | Lumy Solutions | `1C 2019/Lumy Solutions` | 2021 – 2026 | 1 259 | 2 600 | 21 | 2 | 10 | importată |
 | 9 | Radcom Distrib | `1C 2019/Radcom Distrib SRL` | 2025 – 2026 | 245 | 495 | 22 | 9 | 2 | importată |
 | 10 | Hitservice | `1C 2019/Hit Service SRL` | 2019 – 2026 | 3 612 | 13 327 | 176 | 830 | 4 | importată (2 copii mai vechi ignorate) |
 | 11 | Academia Piticilor | `1C 2019/Academia Piticilor 2019` | 2018 – 2026 | 3 725 | 9 023 | 250 | 39 | 21 | importată |
 | 12 | GGM Architecture and Design | `1C 2019/GGM Architecture and Desigh` | 2024 – 2026 | 113 | 199 | 14 | 2 | 2 | importată |
 | 13 | Captes | `1C 2019/Captes` | 2022 – 2026 | 147 | 317 | 24 | 3 | 3 | importată |
-| 14 | Divas | `1C 2019/Divas` | 2022 – 2026 | 1 456 | 6 655 | 129 | 1 079 | 4 | importată; istoricul 2017–2023 în altă bază |
+| 14 | Divas | `1C 2019/Divas` | 2022 – 2026 | 1 456 | 6 655 | 129 | 1 079 | 4 | importată; istoricul 2017–2023 importat ca firmă-arhivă (§11) |
 | 15 | HexaProject | `1C 2019/Hexaproject SRL` | 2021 – 2026 | 506 | 1 017 | 12 | 2 | 2 | importată |
 | 16 | Arion Sergiu | `1C 2019/Arion Sergiu II` | 2012 – 2026 | 1 578 | 3 564 | 123 | 120 | 6 | importată |
 | 17 | Smart Laboratory | `1C 2019/Smart Laboratory Pro SRL` | 2020 – 2025 | 544 | 1 161 | 22 | 4 | 10 | importată |
@@ -51,7 +51,7 @@ Regula pentru aceeași firmă în mai multe baze (același IDNO):
 2. la egalitate, cea **mai completă**: se compară numărul de documente pe fiecare an (nu data fișierelor);
 3. copiile care sunt instantanee mai vechi ale aceleiași baze (aceleași documente pe ani, mai puține în ultimul an) se ignoră;
 4. bazele cu **perioade diferite** (o bază veche care se termină, una nouă care pornește cu solduri inițiale) **nu se unesc automat**:
-   unirea ar dubla soldurile de deschidere; istoricul vechi rămâne în 1C și este trecut în lista de verificare manuală.
+   unirea ar dubla soldurile de deschidere; la decizia contabilului, istoricul vechi Divas și DR Media s-a importat ca firmă-arhivă separată (§11).
 
 Situații găsite: Hit Service (3 baze → 1), Divas (2 baze cu date + 4 șabloane goale), DR Media (2 baze, perioade succesive),
 Tehmari (4 baze), Alexcon (deja importată, identică cu sursa).
@@ -122,3 +122,31 @@ Vezi `docs/TEST_REPORT.md` și `docs/project-continuity/CHANGELOG.md` (rezultate
   căutare de parole, chei, coduri fiscale și IBAN-uri în modificări — niciuna (un IBAN real dintr-un comentariu a fost înlocuit cu un exemplu fictiv);
   `config/appsettings.Development.json` (parola bazei) și `research/companies/` (rapoartele cu date reale) sunt ignorate de git.
 - Bazele 1C, baza PostgreSQL și backup-ul nu sunt în depozit.
+
+## 11. Firme-arhivă: istoricul vechi Divas și DR Media (24.12.2026, D-095)
+
+La decizia contabilului, bazele vechi ale acelorași firme s-au importat ca **firme-arhivă separate**, legate de firma activă
+(`core.company.archive_of`), nu unite cu ea (unirea ar dubla soldurile de deschidere ale bazei noi):
+
+| Firma-arhivă | Baza 1C (doar citită) | Perioada | Documente | Înregistrări | Închisă până la |
+|---|---|---|---:|---:|---|
+| Divas SRL — arhivă 1C 2017–2023 | `contabilitate 2012/Divas-VMT SRL` | 31.12.2017 – 30.06.2023 | 2 017 | 9 287 | 06.2023 |
+| DR Media Plus SRL — arhivă 1C 2015–2019 | `1C 2019/1Cv7drmediaplus050919` | 05.10.2015 – 04.09.2019 | 1 026 | 2 596 | 09.2019 |
+
+- **Identificarea**: baza Divas-VMT are în constante același cod fiscal și același cod TVA ca Divas SRL. Baza veche DR Media nu are
+  constantele firmei (nici denumire, nici cod fiscal); s-a atașat la DR Media Plus pe baza dovezilor: IBAN-ul firmei și codul ei fiscal apar în
+  nomenclatoarele bazei vechi, 11 parteneri comuni, numele folderului și continuitatea soldurilor (mai jos). Importul refuză o bază al cărei cod
+  fiscal din constante diferă de al firmei active (testat cu o bază a altei firme).
+- **Reconcilierea**: 0 documente eșuate, rulajele identice cu 1C la ambele. Înregistrările cu sumă zero nu se importă (ca la celelalte firme).
+- **Continuitatea** (informativ, pe conturi sintetice): soldurile arhivei în ziua soldurilor inițiale ale bazei noi coincid la DR Media pentru
+  12 din 18 conturi (31.12.2018) și la Divas pentru 20 din 25 (31.05.2023). Diferențele (mijloace fixe și amortizarea lor la Divas, conturi
+  extrabilanțiere la DR Media etc.) sunt în raportul local de verificare manuală.
+- **Protecție**: perioadele firmei-arhivă sunt închise până la luna ultimului document, deci documentele importate nu se pot modifica.
+  Redeschiderea rămâne posibilă doar cu dreptul de redeschidere a perioadelor și se înregistrează în jurnalul de audit.
+- **Codul fiscal** rămâne unic între firmele active; o firmă-arhivă poate avea codul fiscal al firmei active (migrarea 0024, doar adăugări:
+  coloana `archive_of` și indexul unic refăcut cu condiția `archive_of is null`).
+- **Comanda**: `ContabilitateEnterprise --import-1c "<folder>" --as <login> --archive-of <codul fiscal al firmei active>`.
+- **Backup** înainte: `../backups/contabilitate_inainte_arhive_divas_drmedia_*.dump` (în afara depozitului). **Rollback**: `pg_restore --clean`
+  din acest backup.
+- Baza principală are acum 21 de firme (19 active + 2 arhive): 63 513 documente. Verificările pe baza principală
+  (`MainDatabaseVerificationTests`, `MainDatabaseUiTests`) trec cu toate cele 21.
